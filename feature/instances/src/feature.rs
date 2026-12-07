@@ -81,6 +81,7 @@ impl Feature for PortalFeature {
                 },
             )
             .with_marker_after()
+            .editor_only()
             .drawer(Phase::Overlay, 20),
         );
     }
