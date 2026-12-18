@@ -6,7 +6,7 @@
 use portals_plugin as _;
 
 use engine_backend::scene::frames::{SpaceSlot, frame_table, make_frame};
-use engine_backend::scene::{SceneWorldExt, SpaceTable, SpawnObject, Transform};
+use engine_backend::scene::{SceneWorldExt, SpaceTable, SpawnObject, TransformValue};
 use glam::{Mat4, Vec3};
 use helio_pass_portal_cull::{
     PortalProjectionBridge, SubLevelContents, SubLevelResolver, components::PortalRow,
@@ -18,9 +18,9 @@ fn frames_and_a_portal_projection_share_one_table_without_overlap() {
     let mut world = World::new();
     let place = |world: &mut World, x: f64| {
         let object = world
-            .spawn_object(SpawnObject::new("o").with_transform(Transform {
+            .spawn_object(SpawnObject::new("o").with_transform(TransformValue {
                 position: [x, 0.0, 0.0],
-                ..Transform::default()
+                ..TransformValue::default()
             }))
             .unwrap();
         make_frame(world, object).unwrap();

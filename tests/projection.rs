@@ -17,14 +17,14 @@ use portals_component::{
     PortalComponent as AuthoredPortal, PortalProblem, PortalSync, pair_portals,
 };
 use pulsar_scene_model::world_ext::{SceneWorldExt, SpawnObject};
-use pulsar_scene_model::{Transform, Visibility};
+use pulsar_scene_model::{TransformValue, Visibility};
 use pulsar_scenedb::{Entity, World};
 
 fn portal_at(world: &mut World, link_id: i32, position: [f64; 3]) -> Entity {
     let object = world
-        .spawn_object(SpawnObject::new("portal").with_transform(Transform {
+        .spawn_object(SpawnObject::new("portal").with_transform(TransformValue {
             position,
-            ..Transform::default()
+            ..TransformValue::default()
         }))
         .unwrap();
     pulsar_world_registry::attach_value(
