@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use engine_backend::subsystems::render::helio_renderer::{pipelines, render_features};
 use helio::{DebugDrawState, PassBuildContext, RendererConfig};
 use helio_graph_asset::{GraphAsset, NodeInstance, PinKind, validate};
+use helio_pass_portal_instances::{PortalChainsPass, PortalEditorOverlayPass, PortalMaskPass};
 use pulsar_scenedb::gpu::{EngineGpuContext, GpuMirrorHandle, SceneGpuConfig, SceneGpuStore};
 
 const PLUGIN: &str = "pulsar.portals";
@@ -82,13 +83,15 @@ fn registry() -> helio_graph_asset::NodeRegistry {
     helio_presets::graphs::registry_with(&render_features::plugin_features())
 }
 
-/// The deferred preset's graph over the registry.
+/// The deferred preset's graph over the registry, its sections expanded: every
+/// node in execution order.
 fn default_asset(registry: &helio_graph_asset::NodeRegistry) -> GraphAsset {
-    helio_presets::graphs::deferred_graph_asset(registry)
+    let sectioned = helio_presets::graphs::deferred_graph_asset(registry);
+    helio_graph_asset::sections::expand(&sectioned).asset
 }
 
-/// Compiles `asset` and counts, per node of [`NODES`], the passes of its type
-/// in the graph (`None`: no GPU).
+/// Compiles `asset` and counts, per node of [`NODES`], whether the graph holds
+/// a pass of its type (`None`: no GPU).
 fn pass_counts(asset: &GraphAsset) -> Option<Vec<usize>> {
     let (device, queue) = device()?;
     let gpu = EngineGpuContext::new(Arc::clone(&device), Arc::clone(&queue));
@@ -114,16 +117,24 @@ fn pass_counts(asset: &GraphAsset) -> Option<Vec<usize>> {
         owns_device: false,
         scene_db: GpuMirrorHandle::new(Arc::new(store), Arc::clone(&queue)),
     });
-    let graph = helio_graph_asset::compile(asset, &registry(), &mut env)
+    let mut graph = helio_graph_asset::compile(asset, &registry(), &mut env)
         .unwrap_or_else(|errors| panic!("the graph builds: {errors:?}"));
-    let types: Vec<String> = (0..graph.pass_count())
-        .filter_map(|index| graph.pass_declaration(index))
-        .map(|pass| pass.type_name.to_string())
-        .collect();
+    // The portal passes join the frame only while it has portal chains, so
+    // with no scene they are built but not scheduled: look for them by type,
+    // which finds both.
     Some(
         NODES
             .iter()
-            .map(|(_, _, pass)| types.iter().filter(|t| t.ends_with(pass)).count())
+            .map(|(_, _, pass)| {
+                usize::from(match *pass {
+                    "PortalChainsPass" => graph.find_pass_mut::<PortalChainsPass>().is_some(),
+                    "PortalMaskPass" => graph.find_pass_mut::<PortalMaskPass>().is_some(),
+                    "PortalEditorOverlayPass" => {
+                        graph.find_pass_mut::<PortalEditorOverlayPass>().is_some()
+                    }
+                    other => panic!("no pass type for {other}"),
+                })
+            })
             .collect(),
     )
 }

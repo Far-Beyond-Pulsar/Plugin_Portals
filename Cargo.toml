@@ -37,6 +37,7 @@ ui_level_editor = { workspace = true, optional = true }
 glam = { workspace = true }
 helio-core = { workspace = true }
 helio-portal-api = { workspace = true }
+helio-pass-portal-instances = { workspace = true }
 pulsar_scene_model = { workspace = true }
 pulsar_scenedb = { workspace = true }
 helio = { workspace = true }
