@@ -343,10 +343,7 @@ fn render_portal_badges(
             f64::from(portal.height) * 0.48,
             -0.02,
         );
-        if world
-            .get::<engine_backend::scene::Visibility>(owner)
-            .is_some_and(|visibility| !visibility.visible)
-        {
+        if !engine_backend::scene::SceneWorldExt::is_shown(&*world, owner) {
             continue;
         }
         let (label, color_id, issue) = if !portal.enabled {
