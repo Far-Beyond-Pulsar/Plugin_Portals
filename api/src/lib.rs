@@ -242,6 +242,10 @@ pub fn empty_aperture_mask(device: &wgpu::Device) -> wgpu::TextureView {
 /// direct view (the meshes open the phase; foliage, virtual geometry and
 /// voxel terrain draw at 20 to 40), before the drawers' occurrences.
 pub const MASK_ORDER: i32 = 60;
+
+/// The debug view id of the portal diagnostics: the overlay pass advertises
+/// it and the editor's portal overlay is shown by it.
+pub const PORTAL_DEBUG_VIEW: u32 = 53;
 /// The G-buffer draw order of what drawers draw through chains: after the
 /// mask, before the screen-space drawers that change what is drawn (decals,
 /// 100), which then change a chain's surfaces too.

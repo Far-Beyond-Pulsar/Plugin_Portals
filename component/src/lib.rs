@@ -35,7 +35,7 @@ pub use projection::{
 /// The editor viewport's debug mode for portal diagnostics: the renderer
 /// keeps its colour output lit while the editor draws portal labels and
 /// pairing overlays.
-pub const PORTAL_DEBUG_VIEW_MODE: u32 = 35;
+pub const PORTAL_DEBUG_VIEW_MODE: u32 = helio_portal_api::PORTAL_DEBUG_VIEW;
 
 /// The portals' passes (the chains, the aperture mask) and the editor
 /// overlay.
@@ -49,4 +49,14 @@ pub fn configure_renderer(config: helio::RendererConfig) -> helio::RendererConfi
     config.with_feature(helio_pass_portal_cull::PortalSettings::from_settings(
         &project_settings::resolved(&helio_pass_portal_cull::settings::PORTALS),
     ))
+}
+
+#[cfg(test)]
+mod debug_view_tests {
+    /// The editor's overlay is shown by the pass's own debug view. It was 35,
+    /// which is another plugin's view (`Voxel Levels (Left Half)`).
+    #[test]
+    fn the_overlay_is_shown_by_the_portal_diagnostics_view() {
+        assert_eq!(super::PORTAL_DEBUG_VIEW_MODE, 53);
+    }
 }

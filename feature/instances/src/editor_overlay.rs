@@ -388,7 +388,7 @@ impl RenderPass for PortalEditorOverlayPass {
     fn debug_views(&self) -> &'static [DebugViewDescriptor] {
         static VIEWS: &[DebugViewDescriptor] = &[DebugViewDescriptor {
             name: "Portal Diagnostics",
-            debug_mode: 53,
+            debug_mode: helio_portal_api::PORTAL_DEBUG_VIEW,
             description: "Portal link labels, checker overlays, and pairing diagnostics",
         }];
         VIEWS
