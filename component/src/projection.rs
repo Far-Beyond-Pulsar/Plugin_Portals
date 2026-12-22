@@ -42,7 +42,7 @@ use helio_portal_api::{PortalChainSet, PORTAL_CHAIN_SET};
 use pulsar_scene_model::attachments::enabled_components;
 use pulsar_scene_model::frames::space_of;
 use pulsar_scene_model::hierarchy_transform::world_matrix_of;
-use pulsar_scene_model::Visibility;
+use pulsar_scene_model::shown::is_shown;
 use pulsar_scenedb::{Entity, World};
 
 use crate::PortalComponent as AuthoredPortal;
@@ -91,15 +91,11 @@ pub struct Pairing {
     pub problems: Vec<PortalProblem>,
 }
 
-/// Every enabled, visible authored portal.
+/// Every enabled authored portal of a shown object.
 pub fn authored_portals(world: &World) -> Vec<Portal> {
     let mut portals: Vec<Portal> = enabled_components::<AuthoredPortal>(world)
         .filter(|(_, owner, portal)| {
-            portal.enabled
-                && portal.link_id != 0
-                && world
-                    .get::<Visibility>(*owner)
-                    .is_none_or(|visibility| visibility.visible)
+            portal.enabled && portal.link_id != 0 && is_shown(world, *owner)
         })
         .map(|(instance, owner, portal)| Portal {
             instance,
