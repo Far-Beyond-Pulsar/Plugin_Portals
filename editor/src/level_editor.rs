@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use engine_backend::subsystems::render::helio_renderer::HelioEditorMailbox;
 use gpui::prelude::*;
 use gpui::*;
+use rust_i18n::t;
 use ui::ActiveTheme as _;
 use ui::StyledExt as _;
 use ui_level_editor::extend::SharedState;
@@ -84,7 +85,7 @@ fn render_portal_debug_overlay(
                     div()
                         .text_xs()
                         .text_color(cx.theme().foreground)
-                        .child(format!("Through A → B  ·  {name_b}")),
+                        .child(t!("Portals.Overlay.ThroughAToB", name = name_b).to_string()),
                 )
                 .on_click(move |_, _, _| {
                     select_portal_debug_view(
@@ -119,7 +120,7 @@ fn render_portal_debug_overlay(
                     div()
                         .text_xs()
                         .text_color(cx.theme().foreground)
-                        .child(format!("Through B → A  ·  {name_a}")),
+                        .child(t!("Portals.Overlay.ThroughBToA", name = name_a).to_string()),
                 )
                 .on_click(move |_, _, _| {
                     select_portal_debug_view(
@@ -135,10 +136,10 @@ fn render_portal_debug_overlay(
     for problem in pairing.problems {
         let message = match problem {
             portals_component::PortalProblem::Alone { link_id } => {
-                format!("Link {link_id} · needs one more portal")
+                t!("Portals.Overlay.LinkAlone", link = link_id).to_string()
             }
             portals_component::PortalProblem::Crowded { link_id, count } => {
-                format!("Link {link_id} · {count} portals; needs exactly 2")
+                t!("Portals.Overlay.LinkCrowded", link = link_id, count = count).to_string()
             }
         };
         rows.push(
@@ -154,7 +155,7 @@ fn render_portal_debug_overlay(
             div()
                 .text_xs()
                 .text_color(gpui::rgb(0xfbbf24))
-                .child(format!("{unlinked_count} portal(s) use Link ID 0")),
+                .child(t!("Portals.Overlay.Unlinked", count = unlinked_count).to_string()),
         );
     }
     if disabled_count > 0 {
@@ -162,7 +163,7 @@ fn render_portal_debug_overlay(
             div()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child(format!("{disabled_count} portal(s) are disabled")),
+                .child(t!("Portals.Overlay.Disabled", count = disabled_count).to_string()),
         );
     }
 
@@ -171,7 +172,7 @@ fn render_portal_debug_overlay(
             div()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child("No linked portals. Pair two portals with the same nonzero Link ID."),
+                .child(t!("Portals.Overlay.Empty").to_string()),
         );
     }
 
@@ -194,7 +195,7 @@ fn render_portal_debug_overlay(
                         .text_xs()
                         .font_semibold()
                         .text_color(cx.theme().foreground)
-                        .child("PORTAL LINKS"),
+                        .child(t!("Portals.Overlay.Title").to_string()),
                 )
                 .child(
                     div()
@@ -204,20 +205,27 @@ fn render_portal_debug_overlay(
                         } else {
                             gpui::rgb(0xfbbf24)
                         })
-                        .child(format!("{paired_count} paired · {issue_count} issues")),
+                        .child(
+                            t!(
+                                "Portals.Overlay.Summary",
+                                paired = paired_count,
+                                issues = issue_count
+                            )
+                            .to_string(),
+                        ),
                 ),
         )
         .child(
             div()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child("Each opening shows the scene from its partner."),
+                .child(t!("Portals.Overlay.PartnerHint").to_string()),
         )
         .child(
             div()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child("Select a direction to reveal its mapped geometry."),
+                .child(t!("Portals.Overlay.SelectHint").to_string()),
         )
         .children(rows)
 }
@@ -311,7 +319,7 @@ fn portal_name(world: &pulsar_scenedb::World, owner: pulsar_scenedb::Entity) -> 
     world
         .stable_id_of(owner)
         .and_then(|id| ui_level_editor::scene_edit::objects::get_object_name(world, id))
-        .unwrap_or_else(|| "Unnamed portal".to_string())
+        .unwrap_or_else(|| t!("Portals.Overlay.Unnamed").to_string())
 }
 
 fn render_portal_badges(
@@ -347,9 +355,9 @@ fn render_portal_badges(
             continue;
         }
         let (label, color_id, issue) = if !portal.enabled {
-            ("OFF".to_string(), 0, true)
+            (t!("Portals.Overlay.BadgeOff").to_string(), 0, true)
         } else if portal.link_id == 0 {
-            ("NO LINK".to_string(), 0, true)
+            (t!("Portals.Overlay.BadgeNoLink").to_string(), 0, true)
         } else if let Some(side) = paired_sides.get(&instance) {
             (format!("{} {side}", portal.link_id), portal.link_id, false)
         } else {
