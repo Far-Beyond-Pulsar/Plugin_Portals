@@ -656,6 +656,7 @@ impl AppState {
                     format: self.surface_format,
                     usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 });
                 let offscreen_view = offscreen.create_view(&Default::default());
                 if let Err(e) = self.renderer.render(&camera, &offscreen_view) {
