@@ -31,6 +31,8 @@ pub use portals_component;
 #[cfg(feature = "editor")]
 pub use portals_editor;
 
+#[cfg(feature = "gpu")]
+mod rendering;
 pub mod runtime;
 
 #[cfg(feature = "editor")]
