@@ -1,11 +1,8 @@
 //! What the portals plugin registers for a game (and the editor): every
 //! runtime contribution, grouped by the engine seam it plugs into.
 
-use engine_backend::scene::SpaceProducerRegistration;
 use engine_backend::scene::{ClassSpec, ComponentsBuilder};
-use engine_backend::subsystems::render::RenderFeatureRegistration;
-use portals_component::{PortalComponent, PortalSync};
-use pulsar_settings::project::rendering::SettingsGroupRegistration;
+use portals_component::PortalComponent;
 
 /// Everything the portals plugin registers for a game.
 pub(crate) fn build(p: &mut pulsar_plugins::PluginBuilder) {
@@ -14,38 +11,13 @@ pub(crate) fn build(p: &mut pulsar_plugins::PluginBuilder) {
     p.components()
         .class::<PortalComponent>(ClassSpec::default());
 
-    // ── Scene ───────────────────────────────────────────────────────────────
-
-    // Each frame, every renderer pairs the authored portals and expands them
-    // into views and recursion chains with slots in the frame's space table.
-    p.add(SpaceProducerRegistration {
-        origin: p.origin(),
-        name: "portals",
-        new: || Box::new(PortalSync::default()),
-    });
-
-    // ── Rendering ───────────────────────────────────────────────────────────
-
-    // The portals' passes (the chains every drawer draws through, the
-    // aperture mask, the editor overlay), configured from the project's
-    // portal settings.
-    p.add(RenderFeatureRegistration {
-        origin: p.origin(),
-        features: portals_component::render_features,
-        configure: portals_component::configure_renderer,
-    });
-
-    // ── Settings ────────────────────────────────────────────────────────────
-
-    // The `project.portals` settings group.
-    p.add(SettingsGroupRegistration {
-        origin: p.origin(),
-        group: &helio_pass_portal_cull::settings::PORTALS,
-    });
+    #[cfg(feature = "gpu")]
+    crate::rendering::build(p);
 }
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "gpu")]
     #[test]
     fn registers_its_features_settings_and_space_producer() {
         let features =
