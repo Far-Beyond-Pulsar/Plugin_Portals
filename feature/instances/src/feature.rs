@@ -6,7 +6,7 @@
 //! has portal chains.
 
 use helio_feature_api::{pass_node, Feature, FeatureRegistrar};
-use helio_frame_api::{FrameNode, Phase, Slot};
+use helio_frame_api::{media, FrameNode, Phase, Slot};
 use helio_pass_portal_cull::{portal_settings, portals_enabled};
 
 use crate::{PortalChainsPass, PortalEditorOverlayPass, PortalMaskPass};
@@ -56,6 +56,7 @@ impl Feature for PortalFeature {
                         build
                             .graph
                             .add_pass(Box::new(PortalMaskPass::new(build.env.device)));
+                        media::publish_opening(build.env, helio_portal_api::PORTAL_MASK);
                     }
                     Ok(())
                 },
