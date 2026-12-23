@@ -6,4 +6,6 @@
 //! the overlay through the level editor's extension points. The inspector
 //! edits `PortalComponent` through its reflected properties.
 
+rust_i18n::i18n!("locales", fallback = "en");
+
 pub mod level_editor;
