@@ -24,10 +24,13 @@
 //! features and the settings group, in one place.
 
 pub mod component;
+#[cfg(feature = "gpu")]
 pub mod projection;
 
 pub use component::*;
+#[cfg(feature = "gpu")]
 pub use helio_pass_portal_instances::{PORTAL_DEBUG_GEOMETRY, PORTAL_DEBUG_TEXTS, PortalDebugText};
+#[cfg(feature = "gpu")]
 pub use projection::{
     Pairing, Portal, PortalProblem, PortalSync, authored_portals, build_resolver, pair_portals,
 };
@@ -35,15 +38,18 @@ pub use projection::{
 /// The editor viewport's debug mode for portal diagnostics: the renderer
 /// keeps its colour output lit while the editor draws portal labels and
 /// pairing overlays.
+#[cfg(feature = "gpu")]
 pub const PORTAL_DEBUG_VIEW_MODE: u32 = helio_portal_api::PORTAL_DEBUG_VIEW;
 
 /// The portals' passes (the chains, the aperture mask) and the editor
 /// overlay.
+#[cfg(feature = "gpu")]
 pub fn render_features() -> helio_feature_api::FeatureSet {
     helio_feature_api::FeatureSet::new().with(helio_pass_portal_instances::PortalFeature)
 }
 
 /// The features' settings from the project's portal settings.
+#[cfg(feature = "gpu")]
 pub fn configure_renderer(config: helio::RendererConfig) -> helio::RendererConfig {
     use engine_backend::subsystems::render::helio_renderer::project_settings;
     config.with_feature(helio_pass_portal_cull::PortalSettings::from_settings(
