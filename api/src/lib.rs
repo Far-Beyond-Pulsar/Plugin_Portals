@@ -234,6 +234,7 @@ pub fn empty_aperture_mask(device: &wgpu::Device) -> wgpu::TextureView {
             format: PORTAL_MASK_FORMAT,
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         })
         .create_view(&Default::default())
 }
