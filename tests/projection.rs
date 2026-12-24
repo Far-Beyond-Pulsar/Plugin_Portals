@@ -12,10 +12,13 @@ use std::sync::Arc;
 
 use engine_backend::scene::{SpaceProducer, SpaceTable};
 use glam::{DVec3, Mat4};
+use helio_pass_portal_cull::portal_view_map;
 use helio_portal_api::PORTAL_CHAIN_SET;
 use portals_component::{
     PortalComponent as AuthoredPortal, PortalProblem, PortalSync, pair_portals,
 };
+use pulsar_scene_model::components::Transform;
+use pulsar_scene_model::hierarchy_transform::world_matrix_of;
 use pulsar_scene_model::world_ext::{SceneWorldExt, SpawnObject};
 use pulsar_scene_model::{TransformValue, Visibility};
 use pulsar_scenedb::{Entity, World};
@@ -52,6 +55,37 @@ fn two_portals_with_one_link_id_are_partners() {
         "an unlinked portal pairs with nothing"
     );
     assert!(pairing.problems.is_empty());
+}
+
+/// What sound goes through is what is drawn: a place before one portal is
+/// where the picture in the other shows it.
+#[test]
+fn a_pair_leads_both_ways_as_it_is_seen() {
+    let mut world = World::new();
+    let turned = |world: &mut World, position, degrees| {
+        let portal = portal_at(world, 5, position);
+        let mut transform = world.get_mut::<Transform>(portal).unwrap();
+        transform.get_mut().rotation = [0.0, degrees, 0.0];
+        portal
+    };
+    let a = turned(&mut world, [1.0, 1.5, 2.0], 30.0);
+    let b = turned(&mut world, [20.0, 3.0, -4.0], -100.0);
+    let passages = pulsar_solids::passages(&world);
+    assert_eq!(passages.len(), 2);
+    let pose = |portal| world_matrix_of(&world, portal).unwrap();
+    let place = DVec3::new(18.0, 2.0, -7.0);
+    for (passage, entry, exit) in [(passages[0], a, b), (passages[1], b, a)] {
+        assert_eq!(passage.entry.half.to_array(), [1.0, 1.5]);
+        let map = portal_view_map(pose(entry).as_mat4(), pose(exit).as_mat4());
+        let drawn = map.transform_point3(place.as_vec3()).as_dvec3();
+        let at = passage.exit.turn.inverse() * (place - passage.exit.centre);
+        let behind = DVec3::new(-at.x, at.y, -at.z);
+        let heard = passage.entry.centre + passage.entry.turn * behind;
+        assert!(heard.abs_diff_eq(drawn, 1e-4), "{heard} and {drawn}");
+        // It comes out towards whoever looks: from local -Z.
+        let out = passage.entry.turn * DVec3::Z;
+        assert!(out.dot(pose(entry).z_axis.truncate()) < -0.99);
+    }
 }
 
 #[test]

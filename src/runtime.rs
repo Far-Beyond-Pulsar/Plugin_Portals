@@ -11,6 +11,13 @@ pub(crate) fn build(p: &mut pulsar_plugins::PluginBuilder) {
     p.components()
         .class::<PortalComponent>(ClassSpec::default());
 
+    // Where they lead to, for what spreads through open space.
+    p.add(pulsar_solids::PassagesRegistration {
+        origin: p.origin(),
+        name: "portals",
+        passages: portals_component::passages,
+    });
+
     #[cfg(feature = "gpu")]
     crate::rendering::build(p);
 }

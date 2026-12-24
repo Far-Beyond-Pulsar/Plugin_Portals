@@ -3,7 +3,7 @@
 //! A portal is a rectangular opening that shows what is on the other side of
 //! its partner: two portals with the same non-zero [`PortalComponent::link_id`]
 //! are a pair. The opening lies in the object's local X/Y plane (width along X,
-//! height along Y) and looks along local +Z; what you see through one is the
+//! height along Y) and is looked at from local -Z; what you see through one is the
 //! world as seen from the partner, so the partner's own opening is the "door"
 //! on the far side.
 //!
