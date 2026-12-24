@@ -4,7 +4,7 @@
 //! opening, its size, and a **Link ID**. This module turns the authored
 //! portals of a world into what the portal passes draw, each frame:
 //!
-//! 1. [`pair_portals`] groups enabled, visible portals by Link ID. Exactly two
+//! 1. [`pair_portals`](crate::pairing::pair_portals) groups enabled, visible portals by Link ID. Exactly two
 //!    with the same non-zero ID are partners; one alone or three or more are
 //!    reported as problems and drawn as nothing.
 //! 2. Each portal's pose is its object's world pose (rotation and translation;
@@ -28,130 +28,21 @@
 //! objects in the world, so a portal in a displayed level pairs with a portal
 //! outside it exactly like any other.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use engine_backend::scene::{SpaceProducer, SpaceTable};
 use glam::{DMat4, DQuat, DVec3};
 use helio_pass_portal_cull::components::PortalRow;
 use helio_pass_portal_cull::{
-    chain_set_with_spaces, PortalProjectionBridge, PortalProjectionConfig, PortalSettings,
-    SubLevelContents, SubLevelResolver,
+    PortalProjectionBridge, PortalProjectionConfig, PortalSettings, SubLevelContents,
+    SubLevelResolver, chain_set_with_spaces,
 };
-use helio_portal_api::{PortalChainSet, PORTAL_CHAIN_SET};
-use pulsar_scene_model::attachments::enabled_components;
+use helio_portal_api::{PORTAL_CHAIN_SET, PortalChainSet};
 use pulsar_scene_model::frames::space_of;
-use pulsar_scene_model::hierarchy_transform::world_matrix_of;
-use pulsar_scene_model::shown::is_shown;
-use pulsar_scenedb::{Entity, World};
+use pulsar_scenedb::World;
 
-use crate::PortalComponent as AuthoredPortal;
-
-/// One enabled, visible authored portal.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Portal {
-    /// The component instance (unique even if an object holds several).
-    pub instance: Entity,
-    pub owner: Entity,
-    pub link_id: i32,
-    pub width: f32,
-    pub height: f32,
-}
-
-/// Why a Link ID shows nothing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum PortalProblem {
-    /// One enabled portal has this ID and no partner.
-    Alone { link_id: i32 },
-    /// More than two portals share this ID.
-    Crowded { link_id: i32, count: usize },
-}
-
-impl std::fmt::Display for PortalProblem {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Alone { link_id } => {
-                write!(
-                    f,
-                    "portal Link ID {link_id} has no partner (needs exactly two)"
-                )
-            }
-            Self::Crowded { link_id, count } => write!(
-                f,
-                "portal Link ID {link_id} is shared by {count} portals (needs exactly two)"
-            ),
-        }
-    }
-}
-
-/// The partners found in a world, and the Link IDs that did not pair.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Pairing {
-    pub pairs: Vec<(Portal, Portal)>,
-    pub problems: Vec<PortalProblem>,
-}
-
-/// Every enabled authored portal of a shown object.
-pub fn authored_portals(world: &World) -> Vec<Portal> {
-    let mut portals: Vec<Portal> = enabled_components::<AuthoredPortal>(world)
-        .filter(|(_, owner, portal)| {
-            portal.enabled && portal.link_id != 0 && is_shown(world, *owner)
-        })
-        .map(|(instance, owner, portal)| Portal {
-            instance,
-            owner,
-            link_id: portal.link_id,
-            width: portal.width,
-            height: portal.height,
-        })
-        .collect();
-    portals.sort_by_key(|portal| portal.instance.bits());
-    portals
-}
-
-/// Group portals by Link ID: exactly two make a pair.
-pub fn pair_portals(world: &World) -> Pairing {
-    let mut by_id: BTreeMap<i32, Vec<Portal>> = BTreeMap::new();
-    for portal in authored_portals(world) {
-        by_id.entry(portal.link_id).or_default().push(portal);
-    }
-    let mut pairing = Pairing::default();
-    for (link_id, group) in by_id {
-        match group.as_slice() {
-            [a, b] => pairing.pairs.push((*a, *b)),
-            [_] => pairing.problems.push(PortalProblem::Alone { link_id }),
-            many => pairing.problems.push(PortalProblem::Crowded {
-                link_id,
-                count: many.len(),
-            }),
-        }
-    }
-    pairing
-}
-
-/// A portal's pose and opening: the object's world rotation and translation
-/// (relative to `origin`), and half the opening's extent scaled by the object's
-/// world scale along its own X and Y.
-fn pose_of(world: &World, portal: &Portal, origin: DVec3) -> Option<(DMat4, [f32; 2])> {
-    let matrix = world_matrix_of(world, portal.owner)?;
-    let (scale, rotation, translation) = matrix.to_scale_rotation_translation();
-    if !(scale.x.is_finite() && scale.y.is_finite()) {
-        return None;
-    }
-    let pose = DMat4::from_rotation_translation(
-        if rotation.is_finite() {
-            rotation
-        } else {
-            DQuat::IDENTITY
-        },
-        translation - origin,
-    );
-    let half = [
-        (f64::from(portal.width) * scale.x.abs() * 0.5) as f32,
-        (f64::from(portal.height) * scale.y.abs() * 0.5) as f32,
-    ];
-    Some((pose, half))
-}
+use crate::pairing::{Pairing, PortalProblem, pair_portals, pose_of};
 
 /// The resolver for `pairing`: one sublevel (the default level, in which all
 /// portals of the world live), each portal naming its partner.
@@ -234,7 +125,10 @@ impl PortalSync {
             .filter_map(|portal| {
                 Some((
                     portal.instance,
-                    (pose_of(world, portal, origin)?.0, space_of(world, portal.owner)),
+                    (
+                        pose_of(world, portal, origin)?.0,
+                        space_of(world, portal.owner),
+                    ),
                 ))
             })
             .collect();
@@ -267,7 +161,8 @@ impl SpaceProducer for PortalSync {
             return None;
         }
         let (position, rotation, space) =
-            self.chains.traverse(start - self.origin, end - self.origin, space)?;
+            self.chains
+                .traverse(start - self.origin, end - self.origin, space)?;
         Some((position + self.origin, rotation, space))
     }
 
