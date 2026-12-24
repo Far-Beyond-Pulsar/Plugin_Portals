@@ -282,21 +282,26 @@ fn portal_ghost_geometry(
     let target_position = target_world.transform_point3(DVec3::ZERO);
     let mut vertices = Vec::new();
     // Each object's placement, once: whether it is near, and where.
-    let mut placements: std::collections::HashMap<pulsar_scenedb::Entity, Option<DMat4>> =
-        Default::default();
+    let placements: std::cell::RefCell<
+        std::collections::HashMap<pulsar_scenedb::Entity, Option<DMat4>>,
+    > = Default::default();
+    let placement_of = |object| {
+        *placements.borrow_mut().entry(object).or_insert_with(|| {
+            engine_backend::scene::hierarchy_transform::world_matrix_of(world, object).filter(
+                |owner_world| {
+                    owner_world
+                        .transform_point3(DVec3::ZERO)
+                        .distance_squared(target_position)
+                        <= RADIUS_SQUARED
+                },
+            )
+        })
+    };
     engine_backend::subsystems::render::helio_renderer::content_triangles(
         world,
+        &|object| placement_of(object).is_some(),
         &mut |object, triangle| {
-            let placement = *placements.entry(object).or_insert_with(|| {
-                engine_backend::scene::hierarchy_transform::world_matrix_of(world, object).filter(
-                    |owner_world| {
-                        owner_world
-                            .transform_point3(DVec3::ZERO)
-                            .distance_squared(target_position)
-                            <= RADIUS_SQUARED
-                    },
-                )
-            });
+            let placement = placement_of(object);
             let Some(owner_world) = placement else {
                 return true;
             };
