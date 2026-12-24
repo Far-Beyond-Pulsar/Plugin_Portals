@@ -3,8 +3,9 @@
 //!
 //! - The component ([`component`]): `PortalComponent`, an opening that shows
 //!   what is behind its partner (the other portal with its Link ID).
-//! - Pairing and projection ([`projection`]): each frame the authored
-//!   portals are paired, projected, and their chains (every opening with its
+//! - Pairing ([`pairing`]): which portals are partners, and where they lead
+//!   to, as the engine tells whoever asks (sound goes through them).
+//! - Projection ([`projection`]): each frame the pairs are projected, and their chains (every opening with its
 //!   view map, every route through them) published to the frame
 //!   (`helio_portal_api::PORTAL_CHAIN_SET`). The engine runs it for every
 //!   renderer as a space producer ([`PortalSync`]).
@@ -20,20 +21,20 @@
 //! [`PORTAL_DEBUG_GEOMETRY`]), which an editor publishes for its viewport.
 //!
 //! This crate registers nothing itself: the plugin's root crate
-//! (`portals_plugin`) submits the component class, the space producer, the
+//! (`portals_plugin`) submits the component class, the passages, the space producer, the
 //! features and the settings group, in one place.
 
 pub mod component;
+pub mod pairing;
 #[cfg(feature = "gpu")]
 pub mod projection;
 
 pub use component::*;
 #[cfg(feature = "gpu")]
 pub use helio_pass_portal_instances::{PORTAL_DEBUG_GEOMETRY, PORTAL_DEBUG_TEXTS, PortalDebugText};
+pub use pairing::{Pairing, Portal, PortalProblem, authored_portals, pair_portals, passages};
 #[cfg(feature = "gpu")]
-pub use projection::{
-    Pairing, Portal, PortalProblem, PortalSync, authored_portals, build_resolver, pair_portals,
-};
+pub use projection::{PortalSync, build_resolver};
 
 /// The editor viewport's debug mode for portal diagnostics: the renderer
 /// keeps its colour output lit while the editor draws portal labels and
