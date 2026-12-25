@@ -30,6 +30,7 @@
 //!   that look their content up in a tree.
 
 use glam::{DMat4, DVec3, Vec2};
+use helio_core::graph::ports::{Buffer, Contract, Layout, Texture, Value};
 
 /// The frame's portal chains, as a host publishes them ([`PORTAL_CHAIN_SET`]).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -183,18 +184,31 @@ pub struct GpuPortalVolume {
 /// The planes of a [`GpuPortalVolume`].
 pub const PORTAL_VOLUME_PLANES: usize = 10;
 
+const fn rows<R>(name: &'static str, id: &'static str) -> Contract<Buffer> {
+    Contract::buffer(
+        name,
+        Layout {
+            id,
+            stride: std::mem::size_of::<R>() as u64,
+        },
+    )
+}
+
 /// The live chains' volumes: a storage buffer of [`GpuPortalVolume`], a row
 /// per row of [`PORTAL_CHAINS`].
-pub const PORTAL_CHAIN_VOLUMES: &str = "portal_chain_volumes";
+pub const PORTAL_CHAIN_VOLUMES: Contract<Buffer> =
+    rows::<GpuPortalVolume>("portal_chain_volumes", "helio.portal_volume");
 
 /// The live chains: a storage buffer of [`GpuPortalChain`], published by the
 /// portals' chains pass.
-pub const PORTAL_CHAINS: &str = "portal_chains";
+pub const PORTAL_CHAINS: Contract<Buffer> =
+    rows::<GpuPortalChain>("portal_chains", "helio.portal_chain");
 /// Their stages and holes: a storage buffer of [`GpuPortalStage`].
-pub const PORTAL_STAGES: &str = "portal_stages";
+pub const PORTAL_STAGES: Contract<Buffer> =
+    rows::<GpuPortalStage>("portal_stages", "helio.portal_stage");
 /// How many chains are live this frame (the rows of [`PORTAL_CHAINS`]).
-pub const PORTAL_CHAIN_COUNT: helio_core::ResourceKey<u32> =
-    helio_core::ResourceKey::new("portal_chain_count");
+pub const PORTAL_CHAIN_COUNT: Contract<Value<u32>> =
+    Contract::<Value<u32>>::value("portal_chain_count", "helio.portal_count").with_blank();
 
 /// A live chain as the CPU sees it: what a drawer with CPU-side work per eye
 /// (residency around the camera) needs of each row of [`PORTAL_CHAINS`].
@@ -214,12 +228,16 @@ pub struct LiveChain {
 
 /// This frame's live chains, in the order of [`PORTAL_CHAINS`] (row `i` is
 /// chain `i`), shallowest first.
-pub const PORTAL_LIVE_CHAINS: helio_core::ResourceKey<&[LiveChain]> =
-    helio_core::ResourceKey::new("portal_live_chains");
+pub const PORTAL_LIVE_CHAINS: Contract<Value<Vec<LiveChain>>> =
+    Contract::<Value<Vec<LiveChain>>>::value("portal_live_chains", "helio.portal_live_chains")
+        .with_blank();
 /// The aperture mask at the frame's internal size. R is `opening + 1`
 /// where an outermost opening is visible, and G holds the bitcast reversed-Z
 /// depth of that opening's plane. Both channels are zero elsewhere.
-pub const PORTAL_MASK: &str = "portal_mask";
+///
+/// It is the frame's medium opening ([`helio_frame_api::media::OPENING`]): one
+/// column, which the media composite ends the camera's media at.
+pub const PORTAL_MASK: Contract<Texture> = helio_frame_api::media::OPENING;
 pub const PORTAL_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
 
 /// A zero-initialized stand-in for consumers in frames with no aperture mask.

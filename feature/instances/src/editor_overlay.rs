@@ -7,10 +7,10 @@
 //! automatically since plain render passes have no access to the `Renderer`
 //! that owns them).
 
-use helio_core::graph::ResourceBuilder;
+use helio_core::graph::ports::{Access, Io, Port, PortDecl, Ports, Texture};
 use helio_core::{
-    DebugViewDescriptor, PassContext, PayloadContract, PrepareContext, RenderPass,
-    Result as HelioResult,
+    DebugViewDescriptor, DescriptorContext, PassContext, PayloadContract, PortReads,
+    PrepareContext, RenderPass, Result as HelioResult,
 };
 
 /// Short world-anchored text rendered by the portal editor overlay.
@@ -43,7 +43,29 @@ struct GlyphInstance {
     screen_offset: [f32; 2],
 }
 
+/// What the overlay draws over, and the chains it shows.
+#[derive(Clone, Copy)]
+pub struct OverlayPorts {
+    color: Port<Texture>,
+    depth: Port<Texture>,
+}
+
+impl Ports for OverlayPorts {
+    fn declare(io: &mut Io) -> Self {
+        Self {
+            color: io.modify(
+                "color",
+                helio_frame_api::color::SCENE_COLOR,
+                Access::ColorAttachment,
+            ),
+            depth: io.host_target("depth", helio_core::host::DEPTH),
+        }
+    }
+}
+
 pub struct PortalEditorOverlayPass {
+    decls: Vec<PortDecl>,
+    io: OverlayPorts,
     pipeline: wgpu::RenderPipeline,
     glyph_pipeline: wgpu::RenderPipeline,
     bgl: wgpu::BindGroupLayout,
@@ -285,7 +307,10 @@ impl PortalEditorOverlayPass {
             },
         );
 
+        let (decls, io) = OverlayPorts::declared(Vec::new());
         Self {
+            decls,
+            io,
             pipeline,
             glyph_pipeline,
             bgl,
@@ -394,60 +419,28 @@ impl RenderPass for PortalEditorOverlayPass {
         VIEWS
     }
 
-    fn reads(&self) -> &'static [&'static str] {
-        &[
-            helio_frame_api::color::SCENE_COLOR,
-            helio_frame_api::gbuffer::DEPTH,
-        ]
-    }
-
-    fn writes(&self) -> &'static [&'static str] {
-        // Draws (LoadOp::Load) directly onto pre_aa — see render_pass_descriptor.
-        &[helio_frame_api::color::SCENE_COLOR]
-    }
-
-    fn declare_resources(&self, builder: &mut ResourceBuilder) {
-        builder.read(helio_frame_api::color::SCENE_COLOR);
+    fn ports(&self) -> &[PortDecl] {
+        &self.decls
     }
 
     fn set_editor_mode(&mut self, enabled: bool) {
         self.editor_mode = enabled;
     }
 
-    fn render_pass_descriptor_with_storage<'a>(
+    fn render_pass_descriptor<'a>(
         &'a self,
-        target: &'a wgpu::TextureView,
-        depth: &'a wgpu::TextureView,
-        resources: &'a helio_core::ResourceRegistry<'a>,
+        ctx: &DescriptorContext<'a>,
         storage: &'a mut helio_core::RenderFrameStorage,
     ) -> Option<wgpu::RenderPassDescriptor<'a>> {
-        // Always structurally participates in the pre_aa fusion chain,
-        // regardless of `editor_mode` — that flag is runtime, mutable state,
-        // while chain fusion is decided from attachment identity once (see
-        // PortalInstancePass's own doc comment on why). Gating on it here
-        // would make this pass flicker in and out of the chain and could
-        // break fusion for passes chained through it. `execute()` is where
-        // editor_mode actually matters: no draw call, zero cost, when off.
-        let pre_aa = resources.get(helio_core::ResourceKey::new(
-            helio_frame_api::color::SCENE_COLOR,
-        ));
-        let target_view = pre_aa.unwrap_or(target);
-        // `pre_aa` is internal-resolution (render-scaled); the raw `target`
-        // fallback is full output resolution. Depth must track whichever one
-        // color actually resolved to, or wgpu rejects the pass for mismatched
-        // attachment extents whenever render_scale < 1.0.
-        let depth_view = if pre_aa.is_some() {
-            depth
-        } else {
-            resources
-                .get(helio_core::ResourceKey::new(
-                    helio_frame_api::depth::FULL_RES_DEPTH,
-                ))
-                .unwrap_or(depth)
-        };
+        // Always structurally participates in the scene colour chain,
+        // regardless of `editor_mode`: that flag is runtime, mutable state,
+        // while chain fusion is decided from attachment identity once.
+        // Gating on it here would make this pass flicker in and out of the
+        // chain. `execute()` is where editor_mode matters: no draw call, zero
+        // cost, when off.
         let color_attachments: &'a [Option<wgpu::RenderPassColorAttachment<'a>>] = storage
             .retain_boxed_slice(Box::new([Some(wgpu::RenderPassColorAttachment {
-                view: target_view,
+                view: ctx.ports.view(self.io.color),
                 resolve_target: None,
                 depth_slice: None,
                 ops: wgpu::Operations {
@@ -459,7 +452,7 @@ impl RenderPass for PortalEditorOverlayPass {
             label: Some("PortalEditorOverlay"),
             color_attachments,
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: depth_view,
+                view: ctx.ports.view(self.io.depth),
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Load,
                     store: wgpu::StoreOp::Store,

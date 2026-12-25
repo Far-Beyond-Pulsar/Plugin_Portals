@@ -23,24 +23,86 @@ pub use feature::PortalFeature;
 use std::collections::HashMap;
 
 use glam::{DMat4, DVec3, Mat4, Vec3, Vec4};
-use helio_core::graph::{ResourceBuilder, ResourceSize};
-use helio_core::{PassContext, PrepareContext, RenderPass, Result as HelioResult};
+use helio_core::graph::ports::{
+    Access, Buffer, Contract, Io, Layout, Opt, Port, PortDecl, Ports, Texture, Value,
+};
+use helio_core::{PassContext, PassIo, PortReads, PrepareContext, RenderPass, Result as HelioResult};
 use helio_pass_portal_cull::GpuPortalView;
 use helio_portal_api::{
-    GpuPortalChain, GpuPortalStage, PortalChainSet, PortalOpening, MAX_CHAINS, PORTAL_CHAINS,
-    PORTAL_CHAIN_COUNT, PORTAL_MASK, PORTAL_MASK_FORMAT, PORTAL_STAGES,
+    GpuPortalChain, GpuPortalStage, LiveChain as CpuLiveChain, PortalChainSet, PortalOpening,
+    MAX_CHAINS, PORTAL_CHAINS, PORTAL_CHAIN_COUNT, PORTAL_CHAIN_SET, PORTAL_CHAIN_VOLUMES,
+    PORTAL_LIVE_CHAINS, PORTAL_MASK, PORTAL_MASK_FORMAT, PORTAL_STAGES,
 };
 
 mod editor_overlay;
 pub use editor_overlay::{
-    PortalDebugText, PortalEditorOverlayPass, PORTAL_DEBUG_GEOMETRY, PORTAL_DEBUG_TEXTS,
+    OverlayPorts, PortalDebugText, PortalEditorOverlayPass, PORTAL_DEBUG_GEOMETRY, PORTAL_DEBUG_TEXTS,
 };
 
 /// The outermost openings the mask stamps this frame (`GpuPortalView`
 /// rows): the portals' own, from the chains pass to the mask pass.
-const MASK_OPENINGS: &str = "portal_mask_openings";
-const MASK_OPENING_COUNT: helio_core::ResourceKey<u32> =
-    helio_core::ResourceKey::new("portal_mask_opening_count");
+const MASK_OPENINGS: Contract<Buffer> = Contract::buffer(
+    "portal_mask_openings",
+    Layout {
+        id: "helio.portal_view",
+        stride: std::mem::size_of::<GpuPortalView>() as u64,
+    },
+);
+const MASK_OPENING_COUNT: Contract<Value<u32>> =
+    Contract::<Value<u32>>::value("portal_mask_opening_count", "helio.portal_count").with_blank();
+
+/// What the chains pass reads and publishes.
+#[derive(Clone, Copy)]
+pub struct ChainPorts {
+    set: Opt<Value<PortalChainSet>>,
+    chains: Port<Buffer>,
+    stages: Port<Buffer>,
+    volumes: Port<Buffer>,
+    remaps: Port<Buffer>,
+    remap_spaces: Port<Buffer>,
+    openings: Port<Buffer>,
+    chain_count: Port<Value<u32>>,
+    opening_count: Port<Value<u32>>,
+    live_chains: Port<Value<Vec<CpuLiveChain>>>,
+}
+
+impl Ports for ChainPorts {
+    fn declare(io: &mut Io) -> Self {
+        use helio_frame_api::lighting::{VIEW_REMAPS, VIEW_REMAP_SPACES};
+        Self {
+            set: io.payload(PORTAL_CHAIN_SET),
+            chains: io.publish("portal_chains", PORTAL_CHAINS),
+            stages: io.publish("portal_stages", PORTAL_STAGES),
+            volumes: io.publish("portal_chain_volumes", PORTAL_CHAIN_VOLUMES),
+            remaps: io.publish("view_remaps", VIEW_REMAPS),
+            remap_spaces: io.publish("view_remap_spaces", VIEW_REMAP_SPACES),
+            openings: io.publish("portal_mask_openings", MASK_OPENINGS),
+            chain_count: io.publish("portal_chain_count", PORTAL_CHAIN_COUNT),
+            opening_count: io.publish("portal_mask_opening_count", MASK_OPENING_COUNT),
+            live_chains: io.publish("portal_live_chains", PORTAL_LIVE_CHAINS),
+        }
+    }
+}
+
+/// What the mask pass stamps and clears.
+#[derive(Clone, Copy)]
+pub struct MaskPorts {
+    openings: Opt<Buffer>,
+    count: Port<Value<u32>>,
+    mask: Port<Texture>,
+    depth: Port<Texture>,
+}
+
+impl Ports for MaskPorts {
+    fn declare(io: &mut Io) -> Self {
+        Self {
+            openings: io.maybe("portal_mask_openings", MASK_OPENINGS),
+            count: io.optional("portal_mask_opening_count", MASK_OPENING_COUNT),
+            mask: io.write("portal_mask", PORTAL_MASK, Access::ColorAttachment),
+            depth: io.host_target("depth", helio_core::host::DEPTH),
+        }
+    }
+}
 
 /// One route, kept for this frame.
 struct LiveChain {
@@ -222,6 +284,8 @@ fn fit(device: &wgpu::Device, buffer: &mut wgpu::Buffer, bytes: u64, label: &str
 
 /// Keeps the routes the camera sees and uploads them ([`crate`]).
 pub struct PortalChainsPass {
+    decls: Vec<PortDecl>,
+    io: ChainPorts,
     chains: wgpu::Buffer,
     stages: wgpu::Buffer,
     /// [`helio_portal_api::PORTAL_CHAIN_VOLUMES`].
@@ -238,12 +302,15 @@ pub struct PortalChainsPass {
     /// Whether the frame publishes chains (a graph member only then).
     live: bool,
     /// The live chains for the CPU ([`helio_portal_api::PORTAL_LIVE_CHAINS`]).
-    live_chains: Vec<helio_portal_api::LiveChain>,
+    live_chains: Vec<CpuLiveChain>,
 }
 
 impl PortalChainsPass {
     pub fn new(device: &wgpu::Device, max_chains: usize) -> Self {
+        let (decls, io) = ChainPorts::declared(Vec::new());
         Self {
+            decls,
+            io,
             chains: storage_buffer(device, "Portal Chains", 160),
             stages: storage_buffer(device, "Portal Stages", 96),
             volumes: storage_buffer(device, "Portal Chain Volumes", 176),
@@ -287,27 +354,12 @@ impl RenderPass for PortalChainsPass {
         self.live
     }
 
-    fn writes(&self) -> &'static [&'static str] {
-        &[
-            PORTAL_CHAINS,
-            PORTAL_STAGES,
-            helio_portal_api::PORTAL_CHAIN_VOLUMES,
-            helio_frame_api::lighting::VIEW_REMAPS,
-            helio_frame_api::lighting::VIEW_REMAP_SPACES,
-        ]
-    }
-
-    fn render_pass_descriptor<'a>(
-        &'a self,
-        _target: &'a wgpu::TextureView,
-        _depth: &'a wgpu::TextureView,
-        _resources: &'a helio_core::ResourceRegistry<'a>,
-    ) -> Option<wgpu::RenderPassDescriptor<'a>> {
-        None
+    fn ports(&self) -> &[PortDecl] {
+        &self.decls
     }
 
     fn prepare(&mut self, ctx: &PrepareContext) -> HelioResult<()> {
-        let Some(set) = helio_portal_api::portal_chain_set(ctx.scene_buffers) else {
+        let Some(set) = ctx.try_value(self.io.set).filter(|set| !set.is_empty()) else {
             self.chain_count = 0;
             self.opening_count = 0;
             self.live_chains.clear();
@@ -404,7 +456,7 @@ impl RenderPass for PortalChainsPass {
         self.live_chains = live
             .iter()
             .zip(&chains)
-            .map(|(chain, gpu)| helio_portal_api::LiveChain {
+            .map(|(chain, gpu)| CpuLiveChain {
                 key: chain.key,
                 depth: chain.openings.len() as u32,
                 destination_space: gpu.destination_space,
@@ -457,49 +509,27 @@ impl RenderPass for PortalChainsPass {
         Ok(())
     }
 
-    fn publish<'a>(&self, frame: &mut helio_core::ResourceRegistry<'a>) {
-        // SAFETY: the buffers are this pass's, owned by the graph past the
-        // frame's registry, as every pass's publication.
-        let own =
-            |buffer: &wgpu::Buffer| -> &'a wgpu::Buffer { unsafe { std::mem::transmute(buffer) } };
-        let own_chains =
-            |chains: &[helio_portal_api::LiveChain]| -> &'a [helio_portal_api::LiveChain] {
-                unsafe { std::mem::transmute(chains) }
-            };
-        frame.write(PORTAL_CHAIN_COUNT, self.chain_count, "PortalChains");
-        frame.write(MASK_OPENING_COUNT, self.opening_count, "PortalChains");
-        frame.write(
-            helio_portal_api::PORTAL_LIVE_CHAINS,
-            own_chains(&self.live_chains),
-            "PortalChains",
-        );
+    fn publish(&self, ports: &mut PassIo<'_>) {
+        ports.publish(self.io.chain_count, self.chain_count);
+        ports.publish(self.io.opening_count, self.opening_count);
+        ports.publish(self.io.live_chains, self.live_chains.clone());
+        ports.publish_buffer(self.io.openings, &self.openings);
         if self.chain_count == 0 {
             return;
         }
-        for (name, buffer) in [
-            (PORTAL_CHAINS, own(&self.chains)),
-            (PORTAL_STAGES, own(&self.stages)),
-            (helio_portal_api::PORTAL_CHAIN_VOLUMES, own(&self.volumes)),
-            (helio_frame_api::lighting::VIEW_REMAPS, own(&self.remaps)),
-            (
-                helio_frame_api::lighting::VIEW_REMAP_SPACES,
-                own(&self.remap_spaces),
-            ),
-            (MASK_OPENINGS, own(&self.openings)),
-        ] {
-            frame.write_buffer_binding(name, buffer, "PortalChains");
-            frame.write(
-                helio_core::ResourceKey::<&wgpu::Buffer>::new(name),
-                buffer,
-                "PortalChains",
-            );
-        }
+        ports.publish_buffer(self.io.chains, &self.chains);
+        ports.publish_buffer(self.io.stages, &self.stages);
+        ports.publish_buffer(self.io.volumes, &self.volumes);
+        ports.publish_buffer(self.io.remaps, &self.remaps);
+        ports.publish_buffer(self.io.remap_spaces, &self.remap_spaces);
     }
 }
 
 /// Stamps the visible outermost openings and clears the depth behind them
 /// ([`crate`]).
 pub struct PortalMaskPass {
+    decls: Vec<PortDecl>,
+    io: MaskPorts,
     stamp_pipeline: wgpu::RenderPipeline,
     stamp_layout: wgpu::BindGroupLayout,
     stamp_group: helio_core::CachedBindGroup,
@@ -622,7 +652,10 @@ impl PortalMaskPass {
                 bias: wgpu::DepthBiasState::default(),
             },
         );
+        let (decls, io) = MaskPorts::declared(Vec::new());
         Self {
+            decls,
+            io,
             stamp_pipeline,
             stamp_layout,
             stamp_group: helio_core::CachedBindGroup::default(),
@@ -646,18 +679,8 @@ impl RenderPass for PortalMaskPass {
         self.live
     }
 
-    fn declare_resources(&self, builder: &mut ResourceBuilder) {
-        builder.write_color_raw(PORTAL_MASK, PORTAL_MASK_FORMAT, ResourceSize::MatchSurface);
-        builder.with_extra_usage(wgpu::TextureUsages::TEXTURE_BINDING);
-    }
-
-    fn render_pass_descriptor<'a>(
-        &'a self,
-        _target: &'a wgpu::TextureView,
-        _depth: &'a wgpu::TextureView,
-        _resources: &'a helio_core::ResourceRegistry<'a>,
-    ) -> Option<wgpu::RenderPassDescriptor<'a>> {
-        None
+    fn ports(&self) -> &[PortDecl] {
+        &self.decls
     }
 
     fn prepare(&mut self, _ctx: &PrepareContext) -> HelioResult<()> {
@@ -665,13 +688,11 @@ impl RenderPass for PortalMaskPass {
     }
 
     fn execute(&mut self, ctx: &mut PassContext) -> HelioResult<()> {
-        let count = ctx.registry.get(MASK_OPENING_COUNT).unwrap_or(0);
-        let Some(mask) = ctx.resource_pool.get_view(PORTAL_MASK) else {
-            return Ok(());
-        };
-        let mask = mask.clone();
-        let openings = ctx.registry.buffer_binding(MASK_OPENINGS);
-        let stamp = match (count, openings) {
+        let count = *ctx.value(self.io.count);
+        let mask = ctx.view(self.io.mask);
+        let depth = ctx.view(self.io.depth);
+        let openings = ctx.try_buffer(self.io.openings);
+        let stamp = match (count, openings.as_ref()) {
             (0, _) | (_, None) => None,
             (_, Some(openings)) => Some(
                 self.stamp_group
@@ -725,7 +746,7 @@ impl RenderPass for PortalMaskPass {
                 label: Some("PortalMask Stamp"),
                 color_attachments: &attachments,
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: ctx.depth,
+                    view: &depth,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Load,
                         store: wgpu::StoreOp::Store,
@@ -748,7 +769,7 @@ impl RenderPass for PortalMaskPass {
                 label: Some("PortalMask Clear Behind"),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: ctx.depth,
+                    view: &depth,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Load,
                         store: wgpu::StoreOp::Store,

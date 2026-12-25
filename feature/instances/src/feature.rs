@@ -6,10 +6,12 @@
 //! has portal chains.
 
 use helio_feature_api::{pass_node, Feature, FeatureRegistrar};
-use helio_frame_api::{media, FrameNode, Phase, Slot};
+use helio_frame_api::{FrameNode, Phase, Slot};
 use helio_pass_portal_cull::{portal_settings, portals_enabled};
 
-use crate::{PortalChainsPass, PortalEditorOverlayPass, PortalMaskPass};
+use crate::{
+    ChainPorts, MaskPorts, OverlayPorts, PortalChainsPass, PortalEditorOverlayPass, PortalMaskPass,
+};
 
 /// Portals ([`crate`]).
 pub struct PortalFeature;
@@ -41,6 +43,7 @@ impl Feature for PortalFeature {
                     Ok(())
                 },
             )
+            .with_ports::<ChainPorts>()
             .in_slot(Slot::Prepare, -50),
         );
 
@@ -56,11 +59,11 @@ impl Feature for PortalFeature {
                         build
                             .graph
                             .add_pass(Box::new(PortalMaskPass::new(build.env.device)));
-                        media::publish_opening(build.env, helio_portal_api::PORTAL_MASK);
                     }
                     Ok(())
                 },
             )
+            .with_ports::<MaskPorts>()
             .drawer(Phase::GBuffer, helio_portal_api::MASK_ORDER),
         );
 
@@ -81,6 +84,7 @@ impl Feature for PortalFeature {
                     Ok(())
                 },
             )
+            .with_ports::<OverlayPorts>()
             .with_marker_after()
             .editor_only()
             .drawer(Phase::Overlay, 20),
