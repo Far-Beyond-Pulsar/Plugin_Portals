@@ -1,0 +1,16 @@
+# portals plugin, editor UI - de
+
+Portals.Overlay.Title: "PORTALVERKNÜPFUNGEN"
+Portals.Overlay.Summary: "%{paired} gepaart · %{issues} Probleme"
+Portals.Overlay.PartnerHint: "Jede Öffnung zeigt die Szene ihres Partners."
+Portals.Overlay.SelectHint: "Wählen Sie eine Richtung, um ihre zugeordnete Geometrie anzuzeigen."
+Portals.Overlay.ThroughAToB: "Durch A → B  ·  %{name}"
+Portals.Overlay.ThroughBToA: "Durch B → A  ·  %{name}"
+Portals.Overlay.LinkAlone: "Link %{link} · benötigt noch ein Portal"
+Portals.Overlay.LinkCrowded: "Link %{link} · %{count} Portale; genau 2 nötig"
+Portals.Overlay.Unlinked: "%{count} Portal(e) mit Link-ID 0"
+Portals.Overlay.Disabled: "%{count} Portal(e) deaktiviert"
+Portals.Overlay.Empty: "Keine verknüpften Portale. Paaren Sie zwei Portale mit derselben Link-ID ungleich null."
+Portals.Overlay.Unnamed: "Unbenanntes Portal"
+Portals.Overlay.BadgeOff: "AUS"
+Portals.Overlay.BadgeNoLink: "KEIN LINK"

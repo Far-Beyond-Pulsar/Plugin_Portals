@@ -1,0 +1,16 @@
+# portals plugin, editor UI - zh-CN
+
+Portals.Overlay.Title: "传送门链接"
+Portals.Overlay.Summary: "%{paired} 对已配对 · %{issues} 个问题"
+Portals.Overlay.PartnerHint: "每个开口显示其配对传送门处的场景。"
+Portals.Overlay.SelectHint: "选择一个方向以显示其映射的几何体。"
+Portals.Overlay.ThroughAToB: "穿过 A → B  ·  %{name}"
+Portals.Overlay.ThroughBToA: "穿过 B → A  ·  %{name}"
+Portals.Overlay.LinkAlone: "链接 %{link} · 还需要一个传送门"
+Portals.Overlay.LinkCrowded: "链接 %{link} · %{count} 个传送门；需要恰好 2 个"
+Portals.Overlay.Unlinked: "%{count} 个传送门使用链接 ID 0"
+Portals.Overlay.Disabled: "%{count} 个传送门已停用"
+Portals.Overlay.Empty: "没有已链接的传送门。请将两个传送门设为相同的非零链接 ID。"
+Portals.Overlay.Unnamed: "未命名传送门"
+Portals.Overlay.BadgeOff: "关闭"
+Portals.Overlay.BadgeNoLink: "无链接"
