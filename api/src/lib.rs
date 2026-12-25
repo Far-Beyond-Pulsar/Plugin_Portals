@@ -73,7 +73,7 @@ impl PortalChainSet {
                     let point = a.lerp(b, t);
                     (point.x.abs() <= f64::from(opening.half_extent.x)
                         && point.y.abs() <= f64::from(opening.half_extent.y))
-                        .then_some((t, opening))
+                    .then_some((t, opening))
                 })
                 .min_by(|(a, _), (b, _)| a.total_cmp(b));
             let Some((t, opening)) = hit else { break };
@@ -290,8 +290,7 @@ mod tests {
     #[test]
     fn movement_crosses_at_the_aperture_and_keeps_the_remaining_motion() {
         let target = DVec3::new(1.0e9, 25.0, 0.0);
-        let travel = DMat4::from_translation(target)
-            * DMat4::from_rotation_y(std::f64::consts::PI);
+        let travel = DMat4::from_translation(target) * DMat4::from_rotation_y(std::f64::consts::PI);
         for destination in [4, 9] {
             let set = PortalChainSet {
                 openings: vec![PortalOpening {
@@ -312,7 +311,9 @@ mod tests {
             assert_eq!(space, destination);
             assert!(set.traverse(start, end, 0).is_none());
             assert!(set.traverse(end, start, 4).is_none());
-            assert!(set.traverse(start + DVec3::Y * 2.0, end + DVec3::Y * 2.0, 4).is_none());
+            assert!(set
+                .traverse(start + DVec3::Y * 2.0, end + DVec3::Y * 2.0, 4)
+                .is_none());
         }
     }
 
