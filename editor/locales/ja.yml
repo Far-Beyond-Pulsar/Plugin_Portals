@@ -1,0 +1,16 @@
+# portals plugin, editor UI - ja
+
+Portals.Overlay.Title: "ポータルリンク"
+Portals.Overlay.Summary: "%{paired} ペア · %{issues} 件の問題"
+Portals.Overlay.PartnerHint: "各開口部には相手側のシーンが表示されます。"
+Portals.Overlay.SelectHint: "方向を選ぶと対応するジオメトリを表示します。"
+Portals.Overlay.ThroughAToB: "A → B を通過  ·  %{name}"
+Portals.Overlay.ThroughBToA: "B → A を通過  ·  %{name}"
+Portals.Overlay.LinkAlone: "リンク %{link} · ポータルがもう 1 つ必要"
+Portals.Overlay.LinkCrowded: "リンク %{link} · ポータル %{count} 個（必要数はちょうど 2）"
+Portals.Overlay.Unlinked: "%{count} 個のポータルがリンク ID 0 を使用"
+Portals.Overlay.Disabled: "%{count} 個のポータルが無効"
+Portals.Overlay.Empty: "リンクされたポータルはありません。同じ非ゼロのリンク ID を持つ 2 つのポータルをペアにしてください。"
+Portals.Overlay.Unnamed: "名称未設定のポータル"
+Portals.Overlay.BadgeOff: "オフ"
+Portals.Overlay.BadgeNoLink: "リンクなし"
