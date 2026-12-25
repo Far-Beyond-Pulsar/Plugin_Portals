@@ -2,7 +2,7 @@
 //! describes the renderer's): engines build their settings UI and read the
 //! values back through it.
 
-use helio_settings::{Group, Resolved, integer, toggle};
+use helio_settings::{integer, toggle, Group, Resolved};
 
 use crate::PortalSettings;
 

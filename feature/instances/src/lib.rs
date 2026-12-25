@@ -26,7 +26,9 @@ use glam::{DMat4, DVec3, Mat4, Vec3, Vec4};
 use helio_core::graph::ports::{
     Access, Buffer, Contract, Io, Layout, Opt, Port, PortDecl, Ports, Texture, Value,
 };
-use helio_core::{PassContext, PassIo, PortReads, PrepareContext, RenderPass, Result as HelioResult};
+use helio_core::{
+    PassContext, PassIo, PortReads, PrepareContext, RenderPass, Result as HelioResult,
+};
 use helio_pass_portal_cull::GpuPortalView;
 use helio_portal_api::{
     GpuPortalChain, GpuPortalStage, LiveChain as CpuLiveChain, PortalChainSet, PortalOpening,
@@ -36,7 +38,8 @@ use helio_portal_api::{
 
 mod editor_overlay;
 pub use editor_overlay::{
-    OverlayPorts, PortalDebugText, PortalEditorOverlayPass, PORTAL_DEBUG_GEOMETRY, PORTAL_DEBUG_TEXTS,
+    OverlayPorts, PortalDebugText, PortalEditorOverlayPass, PORTAL_DEBUG_GEOMETRY,
+    PORTAL_DEBUG_TEXTS,
 };
 
 /// The outermost openings the mask stamps this frame (`GpuPortalView`
