@@ -2,7 +2,8 @@
 //! runtime contribution, grouped by the engine seam it plugs into.
 
 use engine_backend::scene::{ClassSpec, ComponentsBuilder};
-use portals_component::PortalComponent;
+use portals_component::{PORTAL_CLASS_NAME, PortalComponent, events};
+use pulsar_world_registry::ComponentEventRegistration;
 
 /// Everything the portals plugin registers for a game.
 pub(crate) fn build(p: &mut pulsar_plugins::PluginBuilder) {
@@ -18,9 +19,32 @@ pub(crate) fn build(p: &mut pulsar_plugins::PluginBuilder) {
         passages: portals_component::passages,
     });
 
+    // What scripts hear when something goes through one.
+    p.add(pulsar_solids::CrossingRegistration {
+        origin: p.origin(),
+        name: "portals",
+        crossed: portals_component::events::crossed,
+    });
+
     #[cfg(feature = "gpu")]
     crate::rendering::build(p);
 }
+
+/// Offers a portal's event to scripts.
+macro_rules! component_event {
+    ($event:ident) => {
+        inventory::submit! {
+            ComponentEventRegistration {
+                class_name: PORTAL_CLASS_NAME,
+                descriptor: || events::descriptor(events::$event),
+                declaration: || events::declaration(events::$event),
+            }
+        }
+    };
+}
+
+component_event!(ENTERED);
+component_event!(EXITED);
 
 #[cfg(test)]
 mod tests {

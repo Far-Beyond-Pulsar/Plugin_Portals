@@ -2,6 +2,7 @@
 //! describes the renderer's): engines build their settings UI and read the
 //! values back through it.
 
+use helio_settings::{following, quality_preset};
 use helio_settings::{integer, toggle, Group, Resolved};
 
 use crate::PortalSettings;
@@ -23,14 +24,17 @@ pub static PORTALS: Group = Group {
             true,
             "Portal passes: what an opening shows is drawn through it",
         ),
-        integer(
-            MAX_CHAIN_DEPTH,
-            "Recursion Depth",
-            "Portals",
-            (1, 8),
-            3,
-            "How many openings deep a portal seen through portals is drawn: each level draws \
+        following(
+            quality_preset!(Number: 1.0, 2.0, 3.0, 4.0),
+            integer(
+                MAX_CHAIN_DEPTH,
+                "Recursion Depth",
+                "Portals",
+                (1, 8),
+                3,
+                "How many openings deep a portal seen through portals is drawn: each level draws \
              the content again through every route of that length",
+            ),
         ),
         integer(
             "max_chains",

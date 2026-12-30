@@ -43,7 +43,8 @@ integration tests (`tests/`) link the root, as a game does.
   draws without it.
 - **Reads other kinds through**: none. Other kinds read the portals through `helio-portal-api`: each drawer emits its own (content, chain) occurrences and draws them with its own program (`//!use portal_chain`); lighting and decals map a chain's pixels back through `lighting::VIEW_REMAPS`.
 - **Tells other kinds**: where each pair leads, as `pulsar_solids::Passage` (`component/src/pairing.rs`), so that sound
-  comes through a portal as sight does.
+  comes through a portal as sight does, and so that physics moves bodies and characters through. It hears of each
+  crossing as a `pulsar_solids::CrossingRegistration` and tells scripts (`component/src/events.rs`).
 - **Its standalone hosts also compose**: `helio-pass-gi` (gi); `helio-light-api, helio-light-host` (lights); `helio-mats` (materials); `helio-mesh-api, helio-mesh-host, helio-pass-forward-lit` (meshes); `helio-pass-sky` (sky) (demos and GPU tests
   draw a whole scene; the plugin itself does not depend on these).
 
