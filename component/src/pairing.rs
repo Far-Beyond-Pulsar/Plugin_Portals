@@ -118,21 +118,23 @@ pub(crate) fn pose_of(world: &World, portal: &Portal, origin: DVec3) -> Option<(
     Some((pose, half))
 }
 
+/// A portal as one side of a passage.
+pub(crate) fn opening(world: &World, portal: &Portal) -> Option<Opening> {
+    let (pose, half) = pose_of(world, portal, DVec3::ZERO)?;
+    // It is looked at from its local -Z.
+    let turn = DQuat::from_mat4(&pose) * DQuat::from_rotation_y(std::f64::consts::PI);
+    Some(Opening {
+        centre: pose.w_axis.truncate(),
+        turn,
+        half: DVec2::new(f64::from(half[0]), f64::from(half[1])),
+    })
+}
+
 /// Every pair as two passages, one each way
 /// (`pulsar_solids::PassagesRegistration`): sound goes through them.
 pub fn passages(world: &World, out: &mut Vec<Passage>) {
-    let opening = |portal: &Portal| {
-        let (pose, half) = pose_of(world, portal, DVec3::ZERO)?;
-        // It is looked at from its local -Z.
-        let turn = DQuat::from_mat4(&pose) * DQuat::from_rotation_y(std::f64::consts::PI);
-        Some(Opening {
-            centre: pose.w_axis.truncate(),
-            turn,
-            half: DVec2::new(f64::from(half[0]), f64::from(half[1])),
-        })
-    };
     for (a, b) in pair_portals(world).pairs {
-        if let (Some(a), Some(b)) = (opening(&a), opening(&b)) {
+        if let (Some(a), Some(b)) = (opening(world, &a), opening(world, &b)) {
             out.push(Passage { entry: a, exit: b });
             out.push(Passage { entry: b, exit: a });
         }

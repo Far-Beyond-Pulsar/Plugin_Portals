@@ -28,6 +28,7 @@ pub mod component;
 pub mod pairing;
 #[cfg(feature = "gpu")]
 pub mod projection;
+mod script;
 
 pub use component::*;
 #[cfg(feature = "gpu")]
