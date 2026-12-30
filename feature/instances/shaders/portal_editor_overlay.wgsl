@@ -18,6 +18,11 @@
 //! the duplicated content behind it. Only runs when the pass's `editor_mode`
 //! flag is set — zero draws, zero cost, in game builds.
 
+// A mark's colour as the scene colour holds it.
+fn scene_texel(color: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(helio_scene_color(color.rgb, cameras[0].view_info.z), color.a);
+}
+
 struct GlyphInstance {
     world_position: vec4<f32>,
     color: vec4<f32>,
@@ -117,11 +122,11 @@ fn fs_glyph_main(input: GlyphOutput) -> @location(0) vec4<f32> {
         lit_bit = ((input.bitmap.y >> (bit - 32u)) & 1u) != 0u;
     }
     if lit_bit {
-        return input.color;
+        return scene_texel(input.color);
     }
     // A dark backing preserves contrast over both bright portal contents and
     // the checker overlay, so the link number remains readable.
-    return vec4<f32>(0.015, 0.02, 0.035, 0.82);
+    return scene_texel(vec4<f32>(0.015, 0.02, 0.035, 0.82));
 }
 
 @vertex
@@ -131,5 +136,5 @@ fn vs_ghost_main(@builtin(vertex_index) vertex_index: u32) -> @builtin(position)
 
 @fragment
 fn fs_ghost_main() -> @location(0) vec4<f32> {
-    return vec4<f32>(0.10, 0.86, 1.0, 0.28);
+    return scene_texel(vec4<f32>(0.10, 0.86, 1.0, 0.28));
 }
