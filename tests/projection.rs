@@ -15,7 +15,7 @@ use glam::{DVec3, Mat4};
 use helio_pass_portal_cull::portal_view_map;
 use helio_portal_api::PORTAL_CHAIN_SET;
 use portals_component::{
-    PortalComponent as AuthoredPortal, PortalProblem, PortalSync, pair_portals,
+    PortalComponent as AuthoredPortal, PortalProblem, PortalSync, pair_portals, portals_of,
 };
 use pulsar_scene_model::components::Transform;
 use pulsar_scene_model::hierarchy_transform::world_matrix_of;
@@ -186,4 +186,21 @@ fn a_pair_publishes_its_chains_and_takes_no_table_slot() {
         Arc::ptr_eq(&chains, &again.get(&PORTAL_CHAIN_SET).unwrap()),
         "unchanged chains are the same payload"
     );
+}
+
+/// A crossing is told to the portal it went in at and the one it came out of.
+#[test]
+fn a_passage_names_the_portals_at_its_ends() {
+    let mut world = World::new();
+    let a = portal_at(&mut world, 5, [0.0; 3]);
+    let b = portal_at(&mut world, 5, [20.0, 0.0, 0.0]);
+    for passage in pulsar_solids::passages(&world) {
+        let (entry, exit) = portals_of(&world, &passage).unwrap();
+        let (from, to) = if passage.entry.centre.x < 10.0 {
+            (a, b)
+        } else {
+            (b, a)
+        };
+        assert_eq!((entry.owner, exit.owner), (from, to));
+    }
 }

@@ -1,7 +1,7 @@
 //! A portal as scripts see it, beside its properties: linking two, and where
 //! what goes into one comes out.
 
-use glam::{DVec3, Vec3};
+use glam::Vec3;
 use pulsar_scene_model::attachments::{enabled_components_of, owner_of};
 use pulsar_scenedb::{Entity, World, component_methods};
 use pulsar_solids::Passage;
@@ -31,18 +31,6 @@ fn passage(world: &World, instance: Entity) -> Result<Passage, String> {
     partner(world, instance)
         .map(|(passage, _)| passage)
         .ok_or_else(|| "the portal has no partner".into())
-}
-
-/// `direction`, going into `passage`, as it comes out of it: turned round, as
-/// one leaves the far opening by its front.
-fn turned(passage: &Passage, direction: DVec3) -> DVec3 {
-    let local = passage.entry.turn.inverse() * direction;
-    passage.exit.turn * DVec3::new(-local.x, local.y, -local.z)
-}
-
-/// Where `point` before the entry is, seen from the exit.
-fn carried(passage: &Passage, point: DVec3) -> DVec3 {
-    passage.exit.centre + turned(passage, point - passage.entry.centre)
 }
 
 /// Sets the Link ID of every portal that has one of `ids` to zero.
@@ -119,21 +107,21 @@ impl PortalComponent {
     /// the partner.
     #[world_method(pure, category = "Portal")]
     fn point_through(world: &World, entity: Entity, point: Vec3) -> Result<Vec3, String> {
-        Ok(carried(&passage(world, entity)?, point.as_dvec3()).as_vec3())
+        Ok(passage(world, entity)?.carried(point.as_dvec3()).as_vec3())
     }
 
     /// Which way `direction` points once it has gone through: for a velocity or
     /// a facing.
     #[world_method(pure, category = "Portal")]
     fn direction_through(world: &World, entity: Entity, direction: Vec3) -> Result<Vec3, String> {
-        Ok(turned(&passage(world, entity)?, direction.as_dvec3()).as_vec3())
+        Ok((passage(world, entity)?.turn() * direction.as_dvec3()).as_vec3())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::{DQuat, DVec2};
+    use glam::{DQuat, DVec2, DVec3};
     use pulsar_solids::Opening;
 
     fn opening_at(centre: DVec3, turn: DQuat) -> Opening {
@@ -151,9 +139,9 @@ mod tests {
             exit: opening_at(DVec3::X * 10.0, DQuat::IDENTITY),
         };
         // Walking in, against the entry's +Z, one walks out along the exit's.
-        assert!(turned(&passage, -DVec3::Z).abs_diff_eq(DVec3::Z, 1e-9));
+        assert!((passage.turn() * -DVec3::Z).abs_diff_eq(DVec3::Z, 1e-9));
         // A step past the entry is a step out of the exit, left for right.
-        let out = carried(&passage, DVec3::new(0.5, 0.25, -1.0));
+        let out = passage.carried(DVec3::new(0.5, 0.25, -1.0));
         assert!(out.abs_diff_eq(DVec3::new(9.5, 0.25, 1.0), 1e-9), "{out}");
     }
 }

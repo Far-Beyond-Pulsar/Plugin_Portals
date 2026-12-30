@@ -130,6 +130,23 @@ pub(crate) fn opening(world: &World, portal: &Portal) -> Option<Opening> {
     })
 }
 
+/// The portals `passage` goes in at and comes out of: the pair whose openings
+/// are nearest its ends, as they are now.
+pub fn portals_of(world: &World, passage: &Passage) -> Option<(Portal, Portal)> {
+    pair_portals(world)
+        .pairs
+        .into_iter()
+        .flat_map(|(a, b)| [(a, b), (b, a)])
+        .filter_map(|(a, b)| {
+            let (entry, exit) = (opening(world, &a)?, opening(world, &b)?);
+            let away = entry.centre.distance(passage.entry.centre)
+                + exit.centre.distance(passage.exit.centre);
+            Some((away, (a, b)))
+        })
+        .min_by(|(a, _), (b, _)| a.total_cmp(b))
+        .map(|(_, pair)| pair)
+}
+
 /// Every pair as two passages, one each way
 /// (`pulsar_solids::PassagesRegistration`): sound goes through them.
 pub fn passages(world: &World, out: &mut Vec<Passage>) {
