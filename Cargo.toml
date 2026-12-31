@@ -54,7 +54,7 @@ pulsar_scenedb = { workspace = true }
 helio = { workspace = true }
 helio-graph-asset = { workspace = true }
 helio-presets = { workspace = true }
-pollster = "=0.4.0"
+pollster = { workspace = true }
 # The render graph node test (`tests/graph_node.rs`) makes its own device.
 wgpu = { workspace = true }
 
