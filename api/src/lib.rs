@@ -386,12 +386,20 @@ mod tests {
     /// has there, and its inverse leads back into the content's world.
     #[test]
     fn a_view_through_a_chain_projects_as_the_frame_draws() {
-        let map = DMat4::from_translation(DVec3::new(-40.0, 3.0, 7.0)) * DMat4::from_rotation_y(2.0);
+        let map =
+            DMat4::from_translation(DVec3::new(-40.0, 3.0, 7.0)) * DMat4::from_rotation_y(2.0);
         let (eye, near) = (glam::Vec3::new(1.0, 2.0, 5.0), 0.1);
         let look = glam::camera::rh::view::look_at_mat4(eye, glam::Vec3::ZERO, glam::Vec3::Y);
         let proj = helio_core::depth::perspective(1.0, 1.5, near);
         let camera = helio_core::GpuCameraUniforms::new(
-            look, proj, eye, near, 100.0, 3, [0.0; 2], proj * look,
+            look,
+            proj,
+            eye,
+            near,
+            100.0,
+            3,
+            [0.0; 2],
+            proj * look,
         );
         let seen = view_through(&camera, map, map, 4);
         assert_eq!(seen.coordinate_space(), Some(4));
@@ -405,7 +413,9 @@ mod tests {
         let back = matrix(&seen.inv_view_proj) * (there / there.w);
         assert!((back.truncate() / back.w).abs_diff_eq(content.as_vec3(), 1e-3));
         let eye_there = glam::Vec4::from(seen.position_near).truncate().as_dvec3();
-        assert!(map.transform_point3(eye_there).abs_diff_eq(eye.as_dvec3(), 1e-5));
+        assert!(map
+            .transform_point3(eye_there)
+            .abs_diff_eq(eye.as_dvec3(), 1e-5));
     }
 
     /// The rows match their WGSL: naga's layout of the snippet's structs is
