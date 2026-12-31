@@ -219,6 +219,44 @@ mod tests {
         }
     }
 
+    /// A surface seen through a pair: its triangle's corners are mapped as
+    /// points and its normal as a direction, and the two still agree, for the
+    /// teleport and for the picture beyond the opening. The portals are turned
+    /// about every axis and stand off the origin, where a transposed, inverted
+    /// or translated direction would show.
+    #[test]
+    fn a_mapped_normal_is_the_normal_of_the_mapped_surface() {
+        let a = PortalPose::from_look_at(
+            Vec3::new(3.0, -1.0, 8.0),
+            Vec3::new(5.0, 0.5, 5.0),
+            Vec3::new(0.3, 1.0, 0.1),
+        );
+        let b = PortalPose::from_look_at(
+            Vec3::new(-40.0, 12.0, 2.0),
+            Vec3::new(-41.0, 9.0, 3.0),
+            Vec3::new(-0.2, 0.5, 1.0),
+        );
+        let pair = PortalPair { a, b };
+        let normal_of = |t: [Vec3; 3]| (t[1] - t[0]).cross(t[2] - t[0]).normalize();
+        let surface = [
+            Vec3::new(1.0, 2.0, -3.0),
+            Vec3::new(4.0, 2.5, -2.0),
+            Vec3::new(0.5, 6.0, 1.0),
+        ];
+        let normal = normal_of(surface);
+
+        let there = pair.map_direction(normal);
+        assert!((there - normal_of(surface.map(|p| pair.map_point(p)))).length() < 1e-4);
+        assert!((there.length() - 1.0).abs() < 1e-5, "still a unit normal");
+        assert!((there - normal).length() > 0.1, "the pair turns it");
+        let back = PortalPair { a: b, b: a }.map_direction(there);
+        assert!((back - normal).length() < 1e-4, "and back");
+
+        let view = pair.view_map_inverse();
+        let seen = view.transform_vector3(normal);
+        assert!((seen - normal_of(surface.map(|p| view.transform_point3(p)))).length() < 1e-4);
+    }
+
     #[test]
     fn view_map_places_target_contents_beyond_an_opposing_source_portal() {
         let source = pose_at(Vec3::new(0.0, 0.0, 6.0), Vec3::NEG_Z);

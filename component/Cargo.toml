@@ -23,6 +23,8 @@ gpu = [
     "dep:helio-pass-portal-cull",
     "dep:helio-portal-api",
     "dep:helio-pass-portal-instances",
+    "dep:pulsar_findings",
+    "dep:pulsar_settings",
     "helio_component/gpu",
     "pulsar_scenedb/gpu",
     "pulsar_scene_model/gpu",
@@ -57,6 +59,8 @@ helio-scene-join = { workspace = true, optional = true }
 helio-pass-portal-cull = { workspace = true, optional = true }
 helio-portal-api = { workspace = true, optional = true }
 helio-pass-portal-instances = { workspace = true, optional = true }
+pulsar_findings = { workspace = true, optional = true }
+pulsar_settings = { workspace = true, optional = true }
 
 [lints]
 workspace = true

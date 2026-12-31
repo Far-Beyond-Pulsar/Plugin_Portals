@@ -16,6 +16,9 @@
 //!   ([`configure_renderer`], the group
 //!   `helio_pass_portal_cull::settings::PORTALS`).
 //!
+//! - What the Problems panel says of them ([`findings`]): Link IDs that show
+//!   nothing, and openings that lead back to themselves.
+//!
 //! What an editor shows through the portal overlay (labels, the geometry a
 //! selected portal maps) are the overlay's payloads ([`PORTAL_DEBUG_TEXTS`],
 //! [`PORTAL_DEBUG_GEOMETRY`]), which an editor publishes for its viewport.
@@ -26,6 +29,8 @@
 
 pub mod component;
 pub mod events;
+#[cfg(feature = "gpu")]
+pub mod findings;
 pub mod pairing;
 #[cfg(feature = "gpu")]
 pub mod projection;
