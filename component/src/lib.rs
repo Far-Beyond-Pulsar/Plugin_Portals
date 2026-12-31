@@ -35,7 +35,8 @@ pub use component::*;
 #[cfg(feature = "gpu")]
 pub use helio_pass_portal_instances::{PORTAL_DEBUG_GEOMETRY, PORTAL_DEBUG_TEXTS, PortalDebugText};
 pub use pairing::{
-    Pairing, Portal, PortalProblem, authored_portals, pair_portals, passages, portals_of,
+    Pairing, Portal, PortalProblem, PortalWarning, authored_portals, pair_portals, passages,
+    portals_of,
 };
 #[cfg(feature = "gpu")]
 pub use projection::{PortalSync, build_resolver};
