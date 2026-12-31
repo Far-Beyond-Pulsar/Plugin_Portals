@@ -28,6 +28,11 @@
 //!   against the depth those left draws at [`OCCLUDED_OCCURRENCE_ORDER`].
 //!   [`PORTAL_CHAIN_VOLUMES`] bounds what each chain shows, for drawers
 //!   that look their content up in a tree.
+//! - A drawer that lights and blends what it draws (glass, sprites, water)
+//!   reads each chain as a camera of its own instead ([`PORTAL_VIEWS`]): one
+//!   that stands in the content's world and projects as the frame's does, so
+//!   its program draws there unchanged and its depths are the frame's. It
+//!   keeps the fragments [`PORTAL_SHOWS_SNIPPET`] says.
 
 use glam::{DMat4, DVec3, Vec2};
 use helio_core::graph::ports::{Buffer, Contract, Layout, Texture, Value};
@@ -206,6 +211,12 @@ pub const PORTAL_CHAINS: Contract<Buffer> =
 /// Their stages and holes: a storage buffer of [`GpuPortalStage`].
 pub const PORTAL_STAGES: Contract<Buffer> =
     rows::<GpuPortalStage>("portal_stages", "helio.portal_stage");
+/// What the frame's own view and each live chain are drawn from: a storage
+/// buffer of `helio_core::GpuCameraUniforms`, the frame's camera first and
+/// chain `i`'s at row `i + 1` ([`view_through`]). Bound in place of the frame's
+/// cameras, with the shader's `helio_view` set to the row.
+pub const PORTAL_VIEWS: Contract<Buffer> =
+    rows::<helio_core::GpuCameraUniforms>("portal_views", "helio.camera");
 /// How many chains are live this frame (the rows of [`PORTAL_CHAINS`]).
 pub const PORTAL_CHAIN_COUNT: Contract<Value<u32>> =
     Contract::<Value<u32>>::value("portal_chain_count", "helio.portal_count").with_blank();
@@ -283,6 +294,60 @@ pub const MAX_CHAINS: u32 = helio_frame_api::lighting::VIEW_REMAP_CHAINS as u32;
 pub const PORTAL_CHAIN_SNIPPET: helio_core::shader::ShaderSnippet =
     helio_core::wgsl_snippet!("//!use portal_chain", "portal_chain.wgsl");
 
+/// The tests a lit or blended drawer keeps its fragments by (`//!use
+/// portal_shows`), which binds the chains, their stages and the mask.
+pub const PORTAL_SHOWS_SNIPPET: helio_core::shader::ShaderSnippet =
+    helio_core::wgsl_snippet!("//!use portal_shows", "portal_shows.wgsl");
+/// The same marker for a device without room for them: it draws nothing
+/// through portals.
+pub const PORTAL_SHOWS_ALL_SNIPPET: helio_core::shader::ShaderSnippet =
+    helio_core::wgsl_snippet!("//!use portal_shows", "portal_shows_all.wgsl");
+
+/// The storage buffers of [`PORTAL_SHOWS_SNIPPET`]'s bindings.
+pub const SHOWS_STORAGE_BUFFERS: u32 = 2;
+/// The sampled textures of [`PORTAL_SHOWS_SNIPPET`]'s bindings.
+pub const SHOWS_SAMPLED_TEXTURES: u32 = 1;
+
+/// `camera` as it stands in the world that `content_to_drawn` (rigid) shows:
+/// what it sees there lies on the screen, and in depth, where the frame draws
+/// it. `previous` is the map a frame ago; `space` the content's coordinate
+/// space, whose content alone it sees.
+pub fn view_through(
+    camera: &helio_core::GpuCameraUniforms,
+    content_to_drawn: DMat4,
+    previous: DMat4,
+    space: u32,
+) -> helio_core::GpuCameraUniforms {
+    let matrix = |cols: &[f32; 16]| glam::Mat4::from_cols_array(cols).as_dmat4();
+    let to_content = content_to_drawn.inverse();
+    let view = matrix(&camera.view) * content_to_drawn;
+    let view_proj = matrix(&camera.proj) * view;
+    let [x, y, z, near] = camera.position_near;
+    let eye = to_content
+        .transform_point3(DVec3::new(x.into(), y.into(), z.into()))
+        .as_vec3();
+    let [x, y, z, far] = camera.forward_far;
+    let forward = to_content
+        .transform_vector3(DVec3::new(x.into(), y.into(), z.into()))
+        .as_vec3();
+    let plane = content_to_drawn.transpose() * glam::Vec4::from(camera.clip_plane).as_dvec4();
+    helio_core::GpuCameraUniforms {
+        view: view.as_mat4().to_cols_array(),
+        view_proj: view_proj.as_mat4().to_cols_array(),
+        inv_view_proj: (to_content * matrix(&camera.inv_view_proj))
+            .as_mat4()
+            .to_cols_array(),
+        position_near: eye.extend(near).to_array(),
+        forward_far: forward.extend(far).to_array(),
+        prev_view_proj: (matrix(&camera.prev_view_proj) * previous)
+            .as_mat4()
+            .to_cols_array(),
+        clip_plane: plane.as_vec4().to_array(),
+        ..*camera
+    }
+    .with_coordinate_space(Some(space))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,6 +380,32 @@ mod tests {
                 .traverse(start + DVec3::Y * 2.0, end + DVec3::Y * 2.0, 4)
                 .is_none());
         }
+    }
+
+    /// A chain's view puts content where the chain draws it, at the depth it
+    /// has there, and its inverse leads back into the content's world.
+    #[test]
+    fn a_view_through_a_chain_projects_as_the_frame_draws() {
+        let map = DMat4::from_translation(DVec3::new(-40.0, 3.0, 7.0)) * DMat4::from_rotation_y(2.0);
+        let (eye, near) = (glam::Vec3::new(1.0, 2.0, 5.0), 0.1);
+        let look = glam::camera::rh::view::look_at_mat4(eye, glam::Vec3::ZERO, glam::Vec3::Y);
+        let proj = helio_core::depth::perspective(1.0, 1.5, near);
+        let camera = helio_core::GpuCameraUniforms::new(
+            look, proj, eye, near, 100.0, 3, [0.0; 2], proj * look,
+        );
+        let seen = view_through(&camera, map, map, 4);
+        assert_eq!(seen.coordinate_space(), Some(4));
+        let content = DVec3::new(41.0, -2.0, -9.0);
+        let matrix = |cols: &[f32; 16]| glam::Mat4::from_cols_array(cols);
+        let drawn = matrix(&camera.view_proj) * map.transform_point3(content).as_vec3().extend(1.0);
+        let there = matrix(&seen.view_proj) * content.as_vec3().extend(1.0);
+        assert!(drawn.abs_diff_eq(there, 1e-4), "{drawn} {there}");
+        let before = matrix(&seen.prev_view_proj) * content.as_vec3().extend(1.0);
+        assert!(drawn.abs_diff_eq(before, 1e-4), "{drawn} {before}");
+        let back = matrix(&seen.inv_view_proj) * (there / there.w);
+        assert!((back.truncate() / back.w).abs_diff_eq(content.as_vec3(), 1e-3));
+        let eye_there = glam::Vec4::from(seen.position_near).truncate().as_dvec3();
+        assert!(map.transform_point3(eye_there).abs_diff_eq(eye.as_dvec3(), 1e-5));
     }
 
     /// The rows match their WGSL: naga's layout of the snippet's structs is
