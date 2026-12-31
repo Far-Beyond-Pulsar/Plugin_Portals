@@ -50,7 +50,6 @@ wgpu = { workspace = true, optional = true }
 glam = { workspace = true }
 tracing = { workspace = true }
 helio-core = { workspace = true, optional = true }
-helio-settings = { workspace = true }
 helio = { workspace = true, optional = true }
 helio-feature-api = { workspace = true, optional = true }
 helio-scene-join = { workspace = true, optional = true }
