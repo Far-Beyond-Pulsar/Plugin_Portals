@@ -22,7 +22,7 @@ draw phases and api crates.
 | `portals_component` | `component/` | Portals (pulsar.portals): the portal component, pairing and projection, and the plugin's Helio feature set and its settings |
 | `portals_plugin` | `.` | Portals (`pulsar.portals`): the plugin's root crate, the one place it registers everything it contributes (runtime registrations always, the editor's with `editor`) |
 | `portals_editor` | `editor/` | Portals (pulsar.portals): the editor crate -- the viewport's portal diagnostics overlay, over the plugin's component crate |
-| `portals-examples` | `examples/` | The portals plugin's standalone hosts on Helio: portal demos |
+| `portals-examples` | `examples/` | The portals plugin's standalone hosts on Helio: portal demos and the portal showcase |
 | `helio-portal-api` | `api/` | The portals' public contract: the frame's chains (CPU set, GPU rows), the aperture mask, the draw orders around them, and the WGSL a drawer includes to draw through a chain |
 | `helio-pass-portal-cull` | `feature/cull/` | The portals' CPU projection of authored portals, the chains it publishes, and the plugin's settings |
 | `helio-pass-portal-instances` | `feature/instances/` | The portals' passes: the chains every drawer draws its content through, the aperture mask, and the editor overlay on the openings |
@@ -43,7 +43,8 @@ integration tests (`tests/`) link the root, as a game does.
   draws without it.
 - **Reads other kinds through**: none. Other kinds read the portals through `helio-portal-api`: each drawer emits its own (content, chain) occurrences and draws them with its own program (`//!use portal_chain`); lighting and decals map a chain's pixels back through `lighting::VIEW_REMAPS`.
 - **Tells other kinds**: where each pair leads, as `pulsar_solids::Passage` (`component/src/pairing.rs`), so that sound
-  comes through a portal as sight does.
+  comes through a portal as sight does, and so that physics moves bodies and characters through. It hears of each
+  crossing as a `pulsar_solids::CrossingRegistration` and tells scripts (`component/src/events.rs`).
 - **Its standalone hosts also compose**: `helio-pass-gi` (gi); `helio-light-api, helio-light-host` (lights); `helio-mats` (materials); `helio-mesh-api, helio-mesh-host, helio-pass-forward-lit` (meshes); `helio-pass-sky` (sky) (demos and GPU tests
   draw a whole scene; the plugin itself does not depend on these).
 

@@ -447,8 +447,7 @@ impl SubLevelResolver {
                             camera_position,
                         )
                     })
-                    .map(|rect| visible_rect.intersect(rect))
-                    .flatten()
+                    .and_then(|rect| visible_rect.intersect(rect))
                     .or_else(|| view_projection.is_none().then_some(visible_rect))
                 else {
                     continue;
@@ -672,12 +671,13 @@ impl SubLevelResolver {
         let Some(contents) = self.contents.get(&context.sublevel_index) else {
             return candidates;
         };
-        candidates.extend(contents.portals.iter().filter_map(|record| {
-            record
-                .component
-                .is_enabled()
-                .then(|| self.occurrence_in_context(*record, context.clone()))
-        }));
+        candidates.extend(
+            contents
+                .portals
+                .iter()
+                .filter(|&record| record.component.is_enabled())
+                .map(|record| self.occurrence_in_context(*record, context.clone())),
+        );
         candidates
     }
 }

@@ -32,7 +32,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use engine_backend::scene::{SpaceProducer, SpaceTable};
-use glam::{DMat4, DQuat, DVec3};
+use glam::{DQuat, DVec3};
 use helio_pass_portal_cull::components::PortalRow;
 use helio_pass_portal_cull::{
     PortalProjectionBridge, PortalProjectionConfig, PortalSettings, SubLevelContents,
@@ -73,6 +73,7 @@ pub struct PortalSync {
     chains: Arc<PortalChainSet>,
     origin: DVec3,
     enabled: bool,
+    watch: crate::findings::Watch,
 }
 
 impl Default for PortalSync {
@@ -99,6 +100,7 @@ impl PortalSync {
             chains: Arc::new(PortalChainSet::default()),
             origin: DVec3::ZERO,
             enabled: settings.enabled,
+            watch: Default::default(),
         }
     }
 
@@ -179,6 +181,9 @@ impl SpaceProducer for PortalSync {
             self.chains = Arc::new(chains);
         }
         payloads.insert(&PORTAL_CHAIN_SET, self.chains.clone());
+        if self.enabled {
+            self.watch.look(world, std::time::Instant::now());
+        }
     }
 
     fn derivation(

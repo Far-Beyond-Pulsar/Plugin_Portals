@@ -33,7 +33,7 @@ use helio_pass_portal_cull::GpuPortalView;
 use helio_portal_api::{
     GpuPortalChain, GpuPortalStage, LiveChain as CpuLiveChain, PortalChainSet, PortalOpening,
     MAX_CHAINS, PORTAL_CHAINS, PORTAL_CHAIN_COUNT, PORTAL_CHAIN_SET, PORTAL_CHAIN_VOLUMES,
-    PORTAL_LIVE_CHAINS, PORTAL_MASK, PORTAL_MASK_FORMAT, PORTAL_STAGES,
+    PORTAL_LIVE_CHAINS, PORTAL_MASK, PORTAL_MASK_FORMAT, PORTAL_STAGES, PORTAL_VIEWS,
 };
 
 mod editor_overlay;
@@ -61,6 +61,7 @@ pub struct ChainPorts {
     chains: Port<Buffer>,
     stages: Port<Buffer>,
     volumes: Port<Buffer>,
+    views: Port<Buffer>,
     remaps: Port<Buffer>,
     remap_spaces: Port<Buffer>,
     openings: Port<Buffer>,
@@ -77,6 +78,7 @@ impl Ports for ChainPorts {
             chains: io.publish("portal_chains", PORTAL_CHAINS),
             stages: io.publish("portal_stages", PORTAL_STAGES),
             volumes: io.publish("portal_chain_volumes", PORTAL_CHAIN_VOLUMES),
+            views: io.publish("portal_views", PORTAL_VIEWS),
             remaps: io.publish("view_remaps", VIEW_REMAPS),
             remap_spaces: io.publish("view_remap_spaces", VIEW_REMAP_SPACES),
             openings: io.publish("portal_mask_openings", MASK_OPENINGS),
@@ -269,6 +271,9 @@ fn chain_volume(
     volume
 }
 
+/// Bytes of a row of [`PORTAL_VIEWS`].
+const VIEW_BYTES: u64 = std::mem::size_of::<helio_core::GpuCameraUniforms>() as u64;
+
 fn storage_buffer(device: &wgpu::Device, label: &str, size: u64) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
@@ -293,6 +298,8 @@ pub struct PortalChainsPass {
     stages: wgpu::Buffer,
     /// [`helio_portal_api::PORTAL_CHAIN_VOLUMES`].
     volumes: wgpu::Buffer,
+    /// [`helio_portal_api::PORTAL_VIEWS`].
+    views: wgpu::Buffer,
     remaps: wgpu::Buffer,
     remap_spaces: wgpu::Buffer,
     openings: wgpu::Buffer,
@@ -317,6 +324,7 @@ impl PortalChainsPass {
             chains: storage_buffer(device, "Portal Chains", 160),
             stages: storage_buffer(device, "Portal Stages", 96),
             volumes: storage_buffer(device, "Portal Chain Volumes", 176),
+            views: storage_buffer(device, "Portal Views", 2 * VIEW_BYTES),
             remaps: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("Portal Remaps"),
                 size: helio_frame_api::lighting::VIEW_REMAPS_BYTES,
@@ -383,6 +391,8 @@ impl RenderPass for PortalChainsPass {
             .iter()
             .map(|chain| chain_volume(&set, chain, eye, view_proj))
             .collect();
+        let mut views = Vec::with_capacity(live.len() + 1);
+        views.push(*ctx.camera_data);
         let mut stages = Vec::new();
         let mut remaps = Vec::with_capacity(live.len());
         let mut remap_spaces = Vec::with_capacity(live.len());
@@ -452,6 +462,12 @@ impl RenderPass for PortalChainsPass {
                 source_space: set.openings[outer as usize].source_space,
                 destination_space,
             });
+            views.push(helio_portal_api::view_through(
+                ctx.camera_data,
+                chain.content_to_drawn,
+                prev,
+                destination_space,
+            ));
             remaps.push(chain.content_to_drawn.inverse().as_mat4().to_cols_array());
             remap_spaces.push(destination_space);
         }
@@ -493,6 +509,12 @@ impl RenderPass for PortalChainsPass {
         );
         fit(
             ctx.device,
+            &mut self.views,
+            views.len() as u64 * VIEW_BYTES,
+            "Portal Views",
+        );
+        fit(
+            ctx.device,
             &mut self.openings,
             (openings.len() * 144) as u64,
             "Portal Mask Openings",
@@ -500,6 +522,7 @@ impl RenderPass for PortalChainsPass {
         if !chains.is_empty() {
             ctx.write_buffer(&self.chains, 0, bytemuck::cast_slice(&chains));
             ctx.write_buffer(&self.stages, 0, bytemuck::cast_slice(&stages));
+            ctx.write_buffer(&self.views, 0, bytemuck::cast_slice(&views));
             ctx.write_buffer(&self.volumes, 0, bytemuck::cast_slice(&volumes));
             ctx.write_buffer(&self.remaps, 0, bytemuck::cast_slice(&remaps));
             ctx.write_buffer(&self.remap_spaces, 0, bytemuck::cast_slice(&remap_spaces));
@@ -523,6 +546,7 @@ impl RenderPass for PortalChainsPass {
         ports.publish_buffer(self.io.chains, &self.chains);
         ports.publish_buffer(self.io.stages, &self.stages);
         ports.publish_buffer(self.io.volumes, &self.volumes);
+        ports.publish_buffer(self.io.views, &self.views);
         ports.publish_buffer(self.io.remaps, &self.remaps);
         ports.publish_buffer(self.io.remap_spaces, &self.remap_spaces);
     }

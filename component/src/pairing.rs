@@ -49,11 +49,42 @@ impl std::fmt::Display for PortalProblem {
     }
 }
 
-/// The partners found in a world, and the Link IDs that did not pair.
+/// Why a pair that draws may not behave as it looks. The pair still works.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PortalWarning {
+    /// The two openings differ in size, so what fills one does not fill the
+    /// other: a body can leave beyond the edge of the smaller frame.
+    SizeMismatch { link_id: i32 },
+    /// An opening has no size, or a position, scale or size that is not a
+    /// number.
+    BadTransform { link_id: i32 },
+}
+
+impl std::fmt::Display for PortalWarning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SizeMismatch { link_id } => write!(
+                f,
+                "the two portals with Link ID {link_id} have openings of different sizes"
+            ),
+            Self::BadTransform { link_id } => write!(
+                f,
+                "a portal with Link ID {link_id} has an opening with no size or an invalid transform"
+            ),
+        }
+    }
+}
+
+/// How far two openings' half extents may differ, as a share of the larger.
+const SIZE_TOLERANCE: f64 = 0.01;
+
+/// The partners found in a world, the Link IDs that did not pair and what is
+/// wrong with those that did.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pairing {
     pub pairs: Vec<(Portal, Portal)>,
     pub problems: Vec<PortalProblem>,
+    pub warnings: Vec<PortalWarning>,
 }
 
 /// Every enabled authored portal of a shown object.
@@ -83,7 +114,10 @@ pub fn pair_portals(world: &World) -> Pairing {
     let mut pairing = Pairing::default();
     for (link_id, group) in by_id {
         match group.as_slice() {
-            [a, b] => pairing.pairs.push((*a, *b)),
+            [a, b] => {
+                pairing.pairs.push((*a, *b));
+                pairing.warnings.extend(check_pair(world, link_id, a, b));
+            }
             [_] => pairing.problems.push(PortalProblem::Alone { link_id }),
             many => pairing.problems.push(PortalProblem::Crowded {
                 link_id,
@@ -92,6 +126,27 @@ pub fn pair_portals(world: &World) -> Pairing {
         }
     }
     pairing
+}
+
+/// An opening's half extent in the world, `None` if the portal's transform or
+/// size is not usable.
+fn half_extent(world: &World, portal: &Portal) -> Option<DVec2> {
+    let matrix = world_matrix_of(world, portal.owner)?;
+    let (scale, _, translation) = matrix.to_scale_rotation_translation();
+    let half = DVec2::new(
+        f64::from(portal.width) * scale.x.abs() * 0.5,
+        f64::from(portal.height) * scale.y.abs() * 0.5,
+    );
+    (translation.is_finite() && half.is_finite() && half.min_element() > 0.0).then_some(half)
+}
+
+fn check_pair(world: &World, link_id: i32, a: &Portal, b: &Portal) -> Option<PortalWarning> {
+    let (Some(a), Some(b)) = (half_extent(world, a), half_extent(world, b)) else {
+        return Some(PortalWarning::BadTransform { link_id });
+    };
+    let largest = a.max(b);
+    let differs = ((a - b).abs() / largest).max_element() > SIZE_TOLERANCE;
+    differs.then_some(PortalWarning::SizeMismatch { link_id })
 }
 
 /// A portal's pose and opening: the object's world rotation and translation
@@ -128,6 +183,23 @@ pub(crate) fn opening(world: &World, portal: &Portal) -> Option<Opening> {
         turn,
         half: DVec2::new(f64::from(half[0]), f64::from(half[1])),
     })
+}
+
+/// The portals `passage` goes in at and comes out of: the pair whose openings
+/// are nearest its ends, as they are now.
+pub fn portals_of(world: &World, passage: &Passage) -> Option<(Portal, Portal)> {
+    pair_portals(world)
+        .pairs
+        .into_iter()
+        .flat_map(|(a, b)| [(a, b), (b, a)])
+        .filter_map(|(a, b)| {
+            let (entry, exit) = (opening(world, &a)?, opening(world, &b)?);
+            let away = entry.centre.distance(passage.entry.centre)
+                + exit.centre.distance(passage.exit.centre);
+            Some((away, (a, b)))
+        })
+        .min_by(|(a, _), (b, _)| a.total_cmp(b))
+        .map(|(_, pair)| pair)
 }
 
 /// Every pair as two passages, one each way

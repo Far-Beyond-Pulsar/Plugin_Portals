@@ -39,6 +39,7 @@ engine_backend = { path = "../../../crates/core/engine_backend", default-feature
 pulsar_settings = { workspace = true }
 pulsar_solids = { workspace = true }
 pulsar_world_registry = { workspace = true }
+inventory = { workspace = true }
 # The editor's extension points.
 ui_level_editor = { workspace = true, optional = true }
 
@@ -47,13 +48,12 @@ ui_level_editor = { workspace = true, optional = true }
 glam = { workspace = true }
 helio-core = { workspace = true }
 helio-portal-api = { workspace = true }
-helio-pass-portal-instances = { workspace = true }
 pulsar_scene_model = { workspace = true }
 pulsar_scenedb = { workspace = true }
 helio = { workspace = true }
 helio-graph-asset = { workspace = true }
 helio-presets = { workspace = true }
-pollster = "=0.4.0"
+pollster = { workspace = true }
 # The render graph node test (`tests/graph_node.rs`) makes its own device.
 wgpu = { workspace = true }
 

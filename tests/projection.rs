@@ -15,7 +15,8 @@ use glam::{DVec3, Mat4};
 use helio_pass_portal_cull::portal_view_map;
 use helio_portal_api::PORTAL_CHAIN_SET;
 use portals_component::{
-    PortalComponent as AuthoredPortal, PortalProblem, PortalSync, pair_portals,
+    PortalComponent as AuthoredPortal, PortalProblem, PortalSync, PortalWarning, pair_portals,
+    portals_of,
 };
 use pulsar_scene_model::components::Transform;
 use pulsar_scene_model::hierarchy_transform::world_matrix_of;
@@ -110,6 +111,29 @@ fn one_or_three_portals_with_an_id_are_reported() {
 }
 
 #[test]
+fn a_pair_with_a_bad_destination_is_warned_about_and_still_pairs() {
+    let mut world = World::new();
+    portal_at(&mut world, 4, [0.0; 3]);
+    let far = portal_at(&mut world, 4, [20.0, 0.0, 0.0]);
+    assert!(pair_portals(&world).warnings.is_empty());
+    let scale = |world: &mut World, scale| {
+        world.get_mut::<Transform>(far).unwrap().get_mut().scale = scale;
+    };
+    scale(&mut world, [2.0, 1.0, 1.0]);
+    let pairing = pair_portals(&world);
+    assert_eq!(
+        pairing.warnings,
+        [PortalWarning::SizeMismatch { link_id: 4 }]
+    );
+    assert_eq!(pairing.pairs.len(), 1);
+    scale(&mut world, [0.0, 1.0, 1.0]);
+    assert_eq!(
+        pair_portals(&world).warnings,
+        [PortalWarning::BadTransform { link_id: 4 }]
+    );
+}
+
+#[test]
 fn a_hidden_or_disabled_portal_leaves_its_partner_alone() {
     let mut world = World::new();
     let a = portal_at(&mut world, 7, [0.0; 3]);
@@ -186,4 +210,71 @@ fn a_pair_publishes_its_chains_and_takes_no_table_slot() {
         Arc::ptr_eq(&chains, &again.get(&PORTAL_CHAIN_SET).unwrap()),
         "unchanged chains are the same payload"
     );
+}
+
+/// A crossing is told to the portal it went in at and the one it came out of.
+#[test]
+fn a_passage_names_the_portals_at_its_ends() {
+    let mut world = World::new();
+    let a = portal_at(&mut world, 5, [0.0; 3]);
+    let b = portal_at(&mut world, 5, [20.0, 0.0, 0.0]);
+    for passage in pulsar_solids::passages(&world) {
+        let (entry, exit) = portals_of(&world, &passage).unwrap();
+        let (from, to) = if passage.entry.centre.x < 10.0 {
+            (a, b)
+        } else {
+            (b, a)
+        };
+        assert_eq!((entry.owner, exit.owner), (from, to));
+    }
+}
+
+/// What the Problems panel says: which objects a Link ID without a pair is on,
+/// and which openings show themselves again.
+#[test]
+fn findings_name_portals_that_show_nothing_or_repeat() {
+    use portals_component::findings::findings;
+    let keys = |world: &World| -> Vec<String> {
+        let mut keys: Vec<_> = findings(world).into_iter().map(|found| found.key).collect();
+        keys.sort();
+        keys
+    };
+    let turned = |world: &mut World, object: Entity, degrees: f32| {
+        world
+            .get_mut::<Transform>(object)
+            .unwrap()
+            .get_mut()
+            .rotation = [0.0, degrees, 0.0];
+    };
+
+    let mut world = World::new();
+    portal_at(&mut world, 1, [0.0; 3]);
+    for x in 0..3 {
+        portal_at(&mut world, 2, [f64::from(x) * 10.0, 0.0, 50.0]);
+    }
+    assert_eq!(keys(&world), ["alone:1", "crowded:2"]);
+    let alone = &findings(&world)[0];
+    assert!(alone.detail.contains("portal leads nowhere"), "{alone:?}");
+
+    // A corridor whose two ends are partners and face each other repeats.
+    let mut world = World::new();
+    portal_at(&mut world, 5, [0.0; 3]);
+    let end = portal_at(&mut world, 5, [0.0, 0.0, -20.0]);
+    turned(&mut world, end, 180.0);
+    assert_eq!(keys(&world), ["loop:5"]);
+    // Both looking the same way, neither shows the other's front.
+    turned(&mut world, end, 0.0);
+    assert!(keys(&world).is_empty());
+
+    // Two pairs that lead to each other are one loop.
+    let mut world = World::new();
+    portal_at(&mut world, 1, [0.0; 3]);
+    let a = portal_at(&mut world, 1, [1000.0, 0.0, 0.0]);
+    let b = portal_at(&mut world, 2, [1000.0, 0.0, -20.0]);
+    turned(&mut world, b, 180.0);
+    let c = portal_at(&mut world, 2, [0.0, 0.0, -20.0]);
+    turned(&mut world, c, 180.0);
+    assert_eq!(keys(&world), ["loop:1+2"]);
+    turned(&mut world, a, 180.0);
+    assert!(keys(&world).is_empty(), "{:?}", keys(&world));
 }

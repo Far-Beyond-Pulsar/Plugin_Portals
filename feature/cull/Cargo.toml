@@ -19,3 +19,6 @@ bytemuck = { workspace = true, features = ["derive"] }
 pulsar_scenedb = { workspace = true }
 # Sublevel placements (`SubLevelActorRow`): the engine's scene structure.
 pulsar_scene_model = { workspace = true }
+
+[lints]
+workspace = true

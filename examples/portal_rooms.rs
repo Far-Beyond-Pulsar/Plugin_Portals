@@ -782,7 +782,7 @@ impl RoomFrame {
 /// Places one furniture piece (the shared `mesh` — `unit_mesh` for boxes,
 /// `unit_sphere` for rounded pieces — scaled to `(hr, hu, hn)` and moved to
 /// `(rx, height, depth)`) in `frame`'s local coordinates. See `RoomFrame`.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn place(
     world: &mut World,
     mesh: Entity,
@@ -813,7 +813,7 @@ fn place(
 /// is authored in `frame`'s local `(rx, height, depth)` coordinates, so it
 /// reads the same regardless of which world axis this particular room's
 /// portal actually points along.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn furnish_room(
     world: &mut World,
     unit_mesh: Entity,

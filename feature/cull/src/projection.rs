@@ -224,17 +224,9 @@ impl PortalProjectionFrame {
 }
 
 /// Converts resolver output into the existing SceneDB/GPU projection seam.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct PortalProjectionBridge {
     config: PortalProjectionConfig,
-}
-
-impl Default for PortalProjectionBridge {
-    fn default() -> Self {
-        Self {
-            config: PortalProjectionConfig::default(),
-        }
-    }
 }
 
 impl PortalProjectionBridge {
