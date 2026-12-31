@@ -9,8 +9,8 @@
 
 use helio_core::graph::ports::{Access, Io, Port, PortDecl, Ports, Texture};
 use helio_core::{
-    DebugViewDescriptor, DescriptorContext, PassContext, PayloadContract, PortReads,
-    PrepareContext, RenderPass, Result as HelioResult,
+    DebugViewDescriptor, DescriptorContext, PassContext, PayloadContract, PrepareContext,
+    RenderPass, Result as HelioResult,
 };
 
 /// Short world-anchored text rendered by the portal editor overlay.
@@ -149,7 +149,7 @@ impl PortalEditorOverlayPass {
             immediate_size: 0,
         });
         let pipeline = helio_core::shader::create_render_pipeline(
-            &device,
+            device,
             wgpu::RenderPipelineDescriptor {
                 label: Some("PortalEditorOverlay Pipeline"),
                 layout: Some(&pl),
@@ -209,7 +209,7 @@ impl PortalEditorOverlayPass {
             },
         );
         let glyph_pipeline = helio_core::shader::create_render_pipeline(
-            &device,
+            device,
             wgpu::RenderPipelineDescriptor {
                 label: Some("PortalEditorGlyph Pipeline"),
                 layout: Some(&pl),
@@ -258,7 +258,7 @@ impl PortalEditorOverlayPass {
             },
         );
         let ghost_pipeline = helio_core::shader::create_render_pipeline(
-            &device,
+            device,
             wgpu::RenderPipelineDescriptor {
                 label: Some("Portal Editor Ghost Geometry Pipeline"),
                 layout: Some(&pl),
