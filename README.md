@@ -22,7 +22,7 @@ draw phases and api crates.
 | `portals_component` | `component/` | Portals (pulsar.portals): the portal component, pairing and projection, and the plugin's Helio feature set and its settings |
 | `portals_plugin` | `.` | Portals (`pulsar.portals`): the plugin's root crate, the one place it registers everything it contributes (runtime registrations always, the editor's with `editor`) |
 | `portals_editor` | `editor/` | Portals (pulsar.portals): the editor crate -- the viewport's portal diagnostics overlay, over the plugin's component crate |
-| `portals-examples` | `examples/` | The portals plugin's standalone hosts on Helio: portal demos |
+| `portals-examples` | `examples/` | The portals plugin's standalone hosts on Helio: portal demos and the portal showcase |
 | `helio-portal-api` | `api/` | The portals' public contract: the frame's chains (CPU set, GPU rows), the aperture mask, the draw orders around them, and the WGSL a drawer includes to draw through a chain |
 | `helio-pass-portal-cull` | `feature/cull/` | The portals' CPU projection of authored portals, the chains it publishes, and the plugin's settings |
 | `helio-pass-portal-instances` | `feature/instances/` | The portals' passes: the chains every drawer draws its content through, the aperture mask, and the editor overlay on the openings |
