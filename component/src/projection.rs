@@ -32,7 +32,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use engine_backend::scene::{SpaceProducer, SpaceTable};
-use glam::{DMat4, DQuat, DVec3};
+use glam::{DQuat, DVec3};
 use helio_pass_portal_cull::components::PortalRow;
 use helio_pass_portal_cull::{
     PortalProjectionBridge, PortalProjectionConfig, PortalSettings, SubLevelContents,
