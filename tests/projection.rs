@@ -204,3 +204,53 @@ fn a_passage_names_the_portals_at_its_ends() {
         assert_eq!((entry.owner, exit.owner), (from, to));
     }
 }
+
+/// What the Problems panel says: which objects a Link ID without a pair is on,
+/// and which openings show themselves again.
+#[test]
+fn findings_name_portals_that_show_nothing_or_repeat() {
+    use portals_component::findings::findings;
+    let keys = |world: &World| -> Vec<String> {
+        let mut keys: Vec<_> = findings(world).into_iter().map(|found| found.key).collect();
+        keys.sort();
+        keys
+    };
+    let turned = |world: &mut World, object: Entity, degrees: f32| {
+        world
+            .get_mut::<Transform>(object)
+            .unwrap()
+            .get_mut()
+            .rotation = [0.0, degrees, 0.0];
+    };
+
+    let mut world = World::new();
+    portal_at(&mut world, 1, [0.0; 3]);
+    for x in 0..3 {
+        portal_at(&mut world, 2, [f64::from(x) * 10.0, 0.0, 50.0]);
+    }
+    assert_eq!(keys(&world), ["alone:1", "crowded:2"]);
+    let alone = &findings(&world)[0];
+    assert!(alone.detail.contains("portal leads nowhere"), "{alone:?}");
+
+    // A corridor whose two ends are partners and face each other repeats.
+    let mut world = World::new();
+    portal_at(&mut world, 5, [0.0; 3]);
+    let end = portal_at(&mut world, 5, [0.0, 0.0, -20.0]);
+    turned(&mut world, end, 180.0);
+    assert_eq!(keys(&world), ["loop:5"]);
+    // Both looking the same way, neither shows the other's front.
+    turned(&mut world, end, 0.0);
+    assert!(keys(&world).is_empty());
+
+    // Two pairs that lead to each other are one loop.
+    let mut world = World::new();
+    portal_at(&mut world, 1, [0.0; 3]);
+    let a = portal_at(&mut world, 1, [1000.0, 0.0, 0.0]);
+    let b = portal_at(&mut world, 2, [1000.0, 0.0, -20.0]);
+    turned(&mut world, b, 180.0);
+    let c = portal_at(&mut world, 2, [0.0, 0.0, -20.0]);
+    turned(&mut world, c, 180.0);
+    assert_eq!(keys(&world), ["loop:1+2"]);
+    turned(&mut world, a, 180.0);
+    assert!(keys(&world).is_empty(), "{:?}", keys(&world));
+}
