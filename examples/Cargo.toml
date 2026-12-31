@@ -3,7 +3,7 @@ name = "portals-examples"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "The portals plugin's standalone hosts on Helio: portal demos"
+description = "The portals plugin's standalone hosts on Helio: portal demos and the portal showcase"
 
 [features]
 # `#[derive(SceneStore)]` (the plugin's rows in `common.rs`) checks the
@@ -26,6 +26,10 @@ path = "portal_cube.rs"
 [[bin]]
 name = "portal_rooms"
 path = "portal_rooms.rs"
+
+[[bin]]
+name = "portal_showcase"
+path = "portal_showcase.rs"
 
 [dependencies]
 helio-light-host = { workspace = true }
