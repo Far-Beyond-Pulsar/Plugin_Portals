@@ -14,3 +14,5 @@ Portals.Overlay.Empty: "No hay portales enlazados. Empareje dos portales con el 
 Portals.Overlay.Unnamed: "Portal sin nombre"
 Portals.Overlay.BadgeOff: "NO"
 Portals.Overlay.BadgeNoLink: "SIN ENLACE"
+Portals.Overlay.LinkSize: "Enlace %{link} · las dos aberturas tienen tamaños distintos"
+Portals.Overlay.LinkTransform: "Enlace %{link} · una abertura no tiene tamaño o su transformación no es válida"

@@ -15,7 +15,8 @@ use glam::{DVec3, Mat4};
 use helio_pass_portal_cull::portal_view_map;
 use helio_portal_api::PORTAL_CHAIN_SET;
 use portals_component::{
-    PortalComponent as AuthoredPortal, PortalProblem, PortalSync, pair_portals, portals_of,
+    PortalComponent as AuthoredPortal, PortalProblem, PortalSync, PortalWarning, pair_portals,
+    portals_of,
 };
 use pulsar_scene_model::components::Transform;
 use pulsar_scene_model::hierarchy_transform::world_matrix_of;
@@ -106,6 +107,29 @@ fn one_or_three_portals_with_an_id_are_reported() {
                 count: 3
             }
         ]
+    );
+}
+
+#[test]
+fn a_pair_with_a_bad_destination_is_warned_about_and_still_pairs() {
+    let mut world = World::new();
+    portal_at(&mut world, 4, [0.0; 3]);
+    let far = portal_at(&mut world, 4, [20.0, 0.0, 0.0]);
+    assert!(pair_portals(&world).warnings.is_empty());
+    let scale = |world: &mut World, scale| {
+        world.get_mut::<Transform>(far).unwrap().get_mut().scale = scale;
+    };
+    scale(&mut world, [2.0, 1.0, 1.0]);
+    let pairing = pair_portals(&world);
+    assert_eq!(
+        pairing.warnings,
+        [PortalWarning::SizeMismatch { link_id: 4 }]
+    );
+    assert_eq!(pairing.pairs.len(), 1);
+    scale(&mut world, [0.0, 1.0, 1.0]);
+    assert_eq!(
+        pair_portals(&world).warnings,
+        [PortalWarning::BadTransform { link_id: 4 }]
     );
 }
 

@@ -14,3 +14,5 @@ Portals.Overlay.Empty: "没有已链接的传送门。请将两个传送门设�
 Portals.Overlay.Unnamed: "未命名传送门"
 Portals.Overlay.BadgeOff: "关闭"
 Portals.Overlay.BadgeNoLink: "无链接"
+Portals.Overlay.LinkSize: "链接 %{link} · 两个开口大小不同"
+Portals.Overlay.LinkTransform: "链接 %{link} · 某个开口没有大小或变换无效"

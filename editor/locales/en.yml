@@ -14,3 +14,5 @@ Portals.Overlay.Empty: "No linked portals. Pair two portals with the same nonzer
 Portals.Overlay.Unnamed: "Unnamed portal"
 Portals.Overlay.BadgeOff: "OFF"
 Portals.Overlay.BadgeNoLink: "NO LINK"
+Portals.Overlay.LinkSize: "Link %{link} · the two openings differ in size"
+Portals.Overlay.LinkTransform: "Link %{link} · an opening has no size or an invalid transform"
