@@ -150,6 +150,23 @@ fn render_portal_debug_overlay(
         );
     }
 
+    for warning in pairing.warnings {
+        let message = match warning {
+            portals_component::PortalWarning::SizeMismatch { link_id } => {
+                t!("Portals.Overlay.LinkSize", link = link_id).to_string()
+            }
+            portals_component::PortalWarning::BadTransform { link_id } => {
+                t!("Portals.Overlay.LinkTransform", link = link_id).to_string()
+            }
+        };
+        rows.push(
+            div()
+                .text_xs()
+                .text_color(gpui::rgb(0xfbbf24))
+                .child(message),
+        );
+    }
+
     if unlinked_count > 0 {
         rows.push(
             div()

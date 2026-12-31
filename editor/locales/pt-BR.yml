@@ -14,3 +14,5 @@ Portals.Overlay.Empty: "Nenhum portal ligado. Pareie dois portais com o mesmo ID
 Portals.Overlay.Unnamed: "Portal sem nome"
 Portals.Overlay.BadgeOff: "DESL."
 Portals.Overlay.BadgeNoLink: "SEM LIGAÇÃO"
+Portals.Overlay.LinkSize: "Link %{link} · as duas aberturas têm tamanhos diferentes"
+Portals.Overlay.LinkTransform: "Link %{link} · uma abertura não tem tamanho ou tem transformação inválida"

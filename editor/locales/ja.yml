@@ -14,3 +14,5 @@ Portals.Overlay.Empty: "リンクされたポータルはありません。同�
 Portals.Overlay.Unnamed: "名称未設定のポータル"
 Portals.Overlay.BadgeOff: "オフ"
 Portals.Overlay.BadgeNoLink: "リンクなし"
+Portals.Overlay.LinkSize: "リンク %{link} · 2つの開口部の大きさが異なります"
+Portals.Overlay.LinkTransform: "リンク %{link} · 開口部の大きさがないか、トランスフォームが不正です"
