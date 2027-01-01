@@ -1,0 +1,150 @@
+# The render regression suite's stored values for this case (`render_regress bless`).
+# tolerance = max(3 x noise, the value's resolution); noise = the largest
+# leave-one-out deviation over the bless runs; `report` values are this machine's only.
+case = "portal_showcase"
+build = "Build: 1 82b753d59; plugins/vendor/portals 2049e96"
+runs = 3
+
+[[value]]
+name = "shot_00.mad"
+check = "below"
+reference = 0.000037988723704108505
+noise = 0.00004578701548140317
+tolerance = 0.000980392156862745
+runs = [
+    0.00004578701548140317,
+    0.0000347408397485402,
+    0.00003343831588238214,
+]
+
+[[value]]
+name = "shot_00.lum_ratio"
+check = "near"
+reference = 1.0
+noise = 0.0000753437541132218
+tolerance = 0.002
+runs = [
+    1.0000753437541132,
+    0.9999620071222572,
+    0.9999626524845152,
+]
+
+[[value]]
+name = "shot_00.tile_max"
+check = "below"
+reference = 0.00038342728900412704
+noise = 0.0005545804354672627
+tolerance = 0.00392156862745098
+runs = [
+    0.0005545804354672627,
+    0.0003138308723767599,
+    0.0002818705591683585,
+]
+
+[[value]]
+name = "shot_02.mad"
+check = "below"
+reference = 0.000015102178936272362
+noise = 0.000015266992505294922
+tolerance = 0.000980392156862745
+runs = [
+    0.000015266992505294922,
+    0.000015069506329449873,
+    0.00001497003797407229,
+]
+
+[[value]]
+name = "shot_02.lum_ratio"
+check = "near"
+reference = 1.0
+noise = 0.000013710410891709657
+tolerance = 0.002
+runs = [
+    1.0000137104108917,
+    0.9999906834841331,
+    0.9999956062240356,
+]
+
+[[value]]
+name = "shot_02.tile_max"
+check = "below"
+reference = 0.00006701184126238025
+noise = 0.0000762052756423751
+tolerance = 0.00392156862745098
+runs = [
+    0.0000762052756423751,
+    0.00006068497896194457,
+    0.00006414526918282108,
+]
+
+[[value]]
+name = "shot_04.mad"
+check = "below"
+reference = 0.000023545330436325318
+noise = 0.000024380251566913894
+tolerance = 0.000980392156862745
+runs = [
+    0.00002343776484916891,
+    0.000022817974892893154,
+    0.000024380251566913894,
+]
+
+[[value]]
+name = "shot_04.lum_ratio"
+check = "near"
+reference = 1.0
+noise = 0.000008331427070462638
+tolerance = 0.002
+runs = [
+    1.0000083314270705,
+    0.99999803138702,
+    0.9999936370815616,
+]
+
+[[value]]
+name = "shot_04.tile_max"
+check = "below"
+reference = 0.00037667959825032297
+noise = 0.0004109890821079415
+tolerance = 0.00392156862745098
+runs = [
+    0.0003365951512629788,
+    0.0003824545613800488,
+    0.0004109890821079415,
+]
+
+[[value]]
+name = "shot_06.mad"
+check = "below"
+reference = 0.000013004888932761057
+noise = 0.000013118577060393202
+tolerance = 0.000980392156862745
+runs = [
+    0.000012988454998574325,
+    0.000013118577060393202,
+    0.000012907634739315643,
+]
+
+[[value]]
+name = "shot_06.lum_ratio"
+check = "near"
+reference = 1.0
+noise = 0.0000007143077185300939
+tolerance = 0.002
+runs = [
+    0.9999998567093609,
+    0.9999994289680774,
+    1.0000007143077185,
+]
+
+[[value]]
+name = "shot_06.tile_max"
+check = "below"
+reference = 0.00006485513101021449
+noise = 0.00007804001991947494
+tolerance = 0.00392156862745098
+runs = [
+    0.000052356859669089304,
+    0.00007804001991947494,
+    0.00006416851344207924,
+]

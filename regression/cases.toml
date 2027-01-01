@@ -1,12 +1,9 @@
 # The portals plugin's render regression case: Pulsar-Native's `tools/render_regress`
 # (`just render-regress`) runs it as its own GPU run and compares its pictures with
 # the stored ones in `refs/<case>/`; `render_regress bless <case>` refreshes them.
-#
-# Not in the gate (`gate = false`) until its reference pictures are approved and stored.
 
 [[case]]
 name = "portal_showcase"
-gate = false
 guards = """
 A doorway that slides and turns, a second doorway inside the room it shows, whose other
 end circles a third room, and two rooms that share the same coordinates. Catches content
