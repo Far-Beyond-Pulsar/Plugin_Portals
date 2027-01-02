@@ -19,6 +19,8 @@
 //! fixed frames of a fixed 1/60 s step, so two runs of one build on one
 //! graphics card give the same ones.
 
+#![expect(clippy::disallowed_methods)]
+
 mod common;
 
 use common::{
