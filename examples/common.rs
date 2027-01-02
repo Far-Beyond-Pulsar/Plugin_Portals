@@ -175,6 +175,17 @@ pub fn save_picture(
     texture: &wgpu::Texture,
     path: &std::path::Path,
 ) {
+    let pixels = read_picture(device, queue, texture);
+    let (width, height) = (texture.width(), texture.height());
+    image::save_buffer(path, &pixels, width, height, image::ColorType::Rgba8).unwrap();
+}
+
+/// The opaque RGBA texels of `texture` (RGBA8 or BGRA8, `COPY_SRC`).
+pub fn read_picture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Vec<u8> {
     let (width, height) = (texture.width(), texture.height());
     let row = (width * 4).div_ceil(256) * 256;
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
@@ -220,7 +231,7 @@ pub fn save_picture(
             });
         }
     }
-    image::save_buffer(path, &pixels, width, height, image::ColorType::Rgba8).unwrap();
+    pixels
 }
 
 /// The `SceneDbHandle` (`GpuMirrorHandle`) to pass to `RendererBuilder::new`
