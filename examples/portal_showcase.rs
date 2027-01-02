@@ -396,15 +396,15 @@ impl Show {
     }
 }
 
-/// Saves [`SHOTS`] pictures of the second loop into `folder`.
-fn pictures(folder: &std::path::Path) {
-    std::fs::create_dir_all(folder).expect("create the output folder");
+/// A device a picture is drawn with, or none where there is no adapter. A
+/// rejected GPU call panics.
+fn device() -> Option<(Arc<wgpu::Device>, Arc<wgpu::Queue>)> {
     let instance = wgpu::Instance::new(helio_core::wgpu_instance_descriptor().with_env());
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         ..Default::default()
     }))
-    .expect("adapter");
+    .ok()?;
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("Portal showcase"),
         required_features: helio::required_wgpu_features(adapter.features()),
@@ -414,24 +414,35 @@ fn pictures(folder: &std::path::Path) {
     }))
     .expect("device");
     device.on_uncaptured_error(Arc::new(|error: wgpu::Error| panic!("[gpu] {error}")));
-    let (device, queue) = (Arc::new(device), Arc::new(queue));
-    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-    let mut show = Show::new(device.clone(), queue.clone(), SIZE, format, None);
-    let target = device.create_texture(&wgpu::TextureDescriptor {
+    Some((Arc::new(device), Arc::new(queue)))
+}
+
+/// The texture a picture is drawn into.
+fn picture_target(device: &wgpu::Device, size: (u32, u32)) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Portal showcase picture"),
         size: wgpu::Extent3d {
-            width: SIZE.0,
-            height: SIZE.1,
+            width: size.0,
+            height: size.1,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
         texture_binding_view_dimension: None,
-    });
+    })
+}
+
+/// Saves [`SHOTS`] pictures of the second loop into `folder`.
+fn pictures(folder: &std::path::Path) {
+    std::fs::create_dir_all(folder).expect("create the output folder");
+    let (device, queue) = device().expect("a graphics adapter");
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let mut show = Show::new(device.clone(), queue.clone(), SIZE, format, None);
+    let target = picture_target(&device, SIZE);
     let view = target.create_view(&Default::default());
     let camera = Show::camera(SIZE);
     for frame in 0..LOOP * 2 {
@@ -518,6 +529,77 @@ impl ApplicationHandler for App {
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {
         if let Some(open) = &self.0 {
             open.window.request_redraw();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TEST_SIZE: (u32, u32) = (320, 180);
+
+    /// The columns of the texels whose linear colour is `wanted`.
+    fn columns(picture: &[u8], wanted: impl Fn([f32; 3]) -> bool) -> Vec<u32> {
+        let linear = |byte: u8| (f32::from(byte) / 255.0).powf(2.2);
+        picture
+            .chunks_exact(4)
+            .enumerate()
+            .filter(|(_, p)| wanted([linear(p[0]), linear(p[1]), linear(p[2])]))
+            .map(|(index, _)| index as u32 % TEST_SIZE.0)
+            .collect()
+    }
+
+    /// The amber room's paint and the blue room's. Nothing in the court is as
+    /// strongly coloured.
+    fn amber([r, g, b]: [f32; 3]) -> bool {
+        r > 0.08 && r > 1.3 * g && r > 3.0 * b
+    }
+
+    fn blue([r, g, b]: [f32; 3]) -> bool {
+        b > 0.08 && b > 1.3 * g && b > 3.0 * r
+    }
+
+    /// The showcase runs unattended: the first doorway shows the amber room
+    /// where the doorway has slid to, the doorway inside it shows the blue
+    /// room, and neither room is seen anywhere else.
+    #[test]
+    fn the_rooms_are_seen_through_the_doorway_wherever_it_slides() {
+        let Some((device, queue)) = device() else {
+            eprintln!("skipping: no GPU adapter available");
+            return;
+        };
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let mut show = Show::new(device.clone(), queue.clone(), TEST_SIZE, format, None);
+        let target = picture_target(&device, TEST_SIZE);
+        let view = target.create_view(&Default::default());
+        let camera = Show::camera(TEST_SIZE);
+        let half = TEST_SIZE.0 / 2;
+        // A quarter of a loop the doorway is at its right end, at three
+        // quarters at its left end.
+        let mut frame = 0;
+        for (shot, right) in [(LOOP / 4, true), (LOOP * 3 / 4, false)] {
+            while frame <= shot {
+                show.step();
+                show.renderer.render(&camera, &view).expect("frame");
+                frame += 1;
+            }
+            let picture = common::read_picture(&device, &queue, &target);
+            for (name, room, least) in [
+                ("amber", columns(&picture, amber), 500),
+                ("blue", columns(&picture, blue), 40),
+            ] {
+                let elsewhere = room.iter().filter(|&&x| (x < half) == right).count();
+                assert!(
+                    room.len() > least,
+                    "frame {shot}: {} texels of the {name} room",
+                    room.len()
+                );
+                assert!(
+                    elsewhere <= 4,
+                    "frame {shot}: {elsewhere} texels of the {name} room beside the doorway"
+                );
+            }
         }
     }
 }
