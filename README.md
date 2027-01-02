@@ -1,13 +1,32 @@
-# Plugin_Portals
+# Portals
 
-Openings that show another place: their component, pairing and projection, settings, and the renderer feature through which every drawer draws what each opening shows: a portal is a map between coordinate spaces, and a route through openings one composed map.
+Make openings that show another place, and that you can walk through.
+
+## Getting started
+
+1. Add a **PortalComponent** to each of two objects.
+2. Give both the same **Link ID**, other than zero.
+3. Set their **Width** and **Height**.
+
+## What you need
+
+Pulsar. The plugin comes with the engine and is on by default, so there is nothing to install. A project can turn it off in its `Pulsar.toml`:
+
+```toml
+[plugins]
+"pulsar.portals" = false
+```
+
+- To walk through a portal, the Physics plugin.
+
+## For developers
 
 `pulsar.portals` ("Portals") is a plugin of
 [Pulsar-Native](https://github.com/Far-Beyond-Pulsar/Pulsar-Native), the engine and editor that renders with
 [Helio](https://github.com/Far-Beyond-Pulsar/Helio). Pulsar-Native vendors this repository as a git submodule
 at `plugins/vendor/portals`.
 
-## What it owns
+### What it owns
 
 Every object kind is a plugin. A plugin owns its SceneDB components (their
 data and scriptable methods; the editor calls the same methods scripts do),
@@ -48,7 +67,7 @@ integration tests (`tests/`) link the root, as a game does.
 - **Its standalone hosts also compose**: `helio-pass-gi` (gi); `helio-light-api, helio-light-host` (lights); `helio-mats` (materials); `helio-mesh-api, helio-mesh-host, helio-pass-forward-lit` (meshes); `helio-pass-sky` (sky) (demos and GPU tests
   draw a whole scene; the plugin itself does not depend on these).
 
-## Building and testing
+### Building and testing
 
 Like [Plugin_Physics](https://github.com/Far-Beyond-Pulsar/Plugin_Physics), this plugin's crates are members
 of Pulsar-Native's workspace: their dependencies are `workspace = true`, and
@@ -72,7 +91,7 @@ dependency-first: merge here, re-pin `plugins/vendor/portals` in Pulsar-Native t
 this repository's `main`, then merge the Pulsar-Native PR (Pulsar-Native's
 `.agents/CRATES.md`, "Submodule pins").
 
-## Architecture
+### Architecture
 
 - [Every object kind is a plugin](https://github.com/Far-Beyond-Pulsar/Helio/blob/main/docs/architecture/plugin-migration.md): the
   rule, what Helio is, the plugin table and the "As built" notes of each
@@ -88,6 +107,6 @@ History before 2026-11-02 (when the plugin moved into Pulsar-Native) is in
 Helio's repository; this repository's history starts with that move
 (`git subtree split` of `plugins/vendor/portals`).
 
-## License
+### License
 
 MPL-2.0, as the rest of Pulsar (`LICENSE`).
